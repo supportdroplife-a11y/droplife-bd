@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DropLife — Every Drop Saves a Life</title>
+  <!-- ইনলাইন SVG Favicon যাতে ব্রাউজার ট্যাবে সবসময় আইকন দেখায় -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23ffffff'/%3E%3Cpath d='M50 82c-20-12-34-26-34-43 0-12 9-21 20-21 7 0 12 4 14 9 2-5 7-9 14-9 11 0 20 9 20 21 0 17-14 31-34 43z' fill='none' stroke='%23D71935' stroke-width='9' stroke-linejoin='round'/%3E%3Cpath d='M50 32c0 0-12 16-12 24a12 12 0 0 0 24 0c0-8-12-24-12-24z' fill='%23D71935'/%3E%3Cpath d='M44 57a6 6 0 0 1 3-6' fill='none' stroke='%23ffffff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/png" href="https://lh3.googleusercontent.com/d/19MMOcD-DsBOR43Uk9rfcJ5Y-uR2p376O" />
+  <link rel="shortcut icon" type="image/png" href="https://lh3.googleusercontent.com/d/19MMOcD-DsBOR43Uk9rfcJ5Y-uR2p376O" />
+  <link rel="apple-touch-icon" sizes="180x180" href="https://lh3.googleusercontent.com/d/19MMOcD-DsBOR43Uk9rfcJ5Y-uR2p376O" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script>
+    if (!window.React || !window.ReactDOM) {
+      const loadScript = (src) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.crossOrigin = 'anonymous';
+        s.async = false;
+        document.head.appendChild(s);
+      };
+      if (!window.React) loadScript('https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js');
+      if (!window.ReactDOM) loadScript('https://cdn.jsdelivr.net/npm/react-dom@18/umd/react.production.min.js');
+    }
+  </script>
+
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
+  <script>
+    if (!window.lucide) {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.jsdelivr.net/npm/lucide@0.468.0/dist/umd/lucide.min.js';
+      s.crossOrigin = 'anonymous';
+      document.head.appendChild(s);
+    }
+  </script>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__DropLifeCloud = {
+      enabled: false,
+      db: null,
+      appId: typeof __app_id !== 'undefined' ? __app_id : 'droplife-bd',
+      docRef: null,
+      async init() {
+        try {
+          if (typeof __firebase_config === 'undefined' || !__firebase_config) return false;
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          const auth = getAuth(app);
+          const db = getFirestore(app);
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+          if (!auth.currentUser) return false;
+          this.db = db;
+          this.docRef = doc(db, 'artifacts', this.appId, 'public', 'data', 'droplife_state');
+          this.enabled = true;
+          return true;
+        } catch (err) {
+          this.enabled = false;
+          return false;
+        }
+      },
+      subscribe(onData, onError) {
+        if (!this.enabled || !this.docRef) return () => {};
+        return onSnapshot(
+          this.docRef,
+          (snap) => {
+            if (snap.exists()) onData(snap.data());
+          },
+          (err) => {
+            if (onError) onError(err);
+          }
+        );
+      },
+      async save(payload) {
+        if (!this.enabled || !this.docRef) return false;
+        try {
+          await setDoc(this.docRef, payload, { merge: true });
+          return true;
+        } catch (err) {
+          return false;
+        }
+      }
+    };
+  </script>
+
+  <style>
+    html, body {
+      font-family: 'Hind Siliguri', sans-serif;
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes softFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes softPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.06); opacity: 0.92; }
+    }
+    .animate-fade-up {
+      animation: fadeSlideUp 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .animate-soft-float {
+      animation: softFloat 3.2s ease-in-out infinite;
+    }
+    .animate-soft-pulse {
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+    .card-hover {
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .card-hover:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 24px -8px rgba(215, 25, 53, 0.14);
+    }
+    .scroll-reveal {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button:active {
+      transform: scale(0.97);
+    }
+  </style>
+</head>
+<body class="bg-[#F7F7F9] text-[#202124]">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo, useEffect } = React;
+
+    const createLucideIcon = (name, fallbackPath) => {
+      return function Icon({ className = 'w-4 h-4' }) {
+        const iconData = window.lucide && window.lucide.icons ? window.lucide.icons[name] : null;
+        if (Array.isArray(iconData) && iconData.every((item) => Array.isArray(item) && item.length >= 2)) {
+          return (
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className={className}
+            >
+              {iconData.map(([tag, attrs], idx) => React.createElement(tag, { key: idx, ...attrs }))}
+            </svg>
+          );
+        }
+        return (
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className={className}
+          >
+            {fallbackPath}
+          </svg>
+        );
+      };
+    };
+
+    const Home = createLucideIcon('Home', <path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z" />);
+    const Search = createLucideIcon('Search', <><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></>);
+    const AlertCircle = createLucideIcon('AlertCircle', <><circle cx="12" cy="12" r="10" /><path d="M12 8v4" /><path d="M12 16h.01" /></>);
+    const Heart = createLucideIcon('Heart', <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />);
+    const User = createLucideIcon('User', <><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></>);
+    const Bell = createLucideIcon('Bell', <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>);
+    const ChevronRight = createLucideIcon('ChevronRight', <path d="m9 18 6-6-6-6" />);
+    const MapPin = createLucideIcon('MapPin', <><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" /><circle cx="12" cy="10" r="3" /></>);
+    const Phone = createLucideIcon('Phone', <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.81.37 1.6.72 2.34a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.74.35 1.53.6 2.34.72A2 2 0 0 1 22 16.92z" />);
+    const Share2 = createLucideIcon('Share2', <><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><path d="m8.59 13.51 6.83 3.98" /><path d="m15.41 6.51-6.82 3.98" /></>);
+    const X = createLucideIcon('X', <><path d="M18 6 6 18" /><path d="m6 6 12 12" /></>);
+    const CheckCircle2 = createLucideIcon('CheckCircle2', <><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></>);
+    const Clock = createLucideIcon('Clock', <><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>);
+    const Droplets = createLucideIcon('Droplets', <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z" />);
+    const ShieldAlert = createLucideIcon('ShieldAlert', <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /><path d="M12 8v4" /><path d="M12 16h.01" /></>);
+    const LogOut = createLucideIcon('LogOut', <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" x2="9" y1="12" y2="12" /></>);
+    const Plus = createLucideIcon('Plus', <><path d="M5 12h14" /><path d="M12 5v14" /></>);
+    const RotateCcw = createLucideIcon('RotateCcw', <><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></>);
+    const ShieldCheck = createLucideIcon('ShieldCheck', <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10" /><path d="m9 12 2 2 4-4" /></>);
+    const Users = createLucideIcon('Users', <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /></>);
+    const Megaphone = createLucideIcon('Megaphone', <path d="m3 11 18-5v12L3 14v-3z" />);
+    const Settings = createLucideIcon('Settings', <><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4" /></>);
+    const Activity = createLucideIcon('Activity', <path d="M22 12h-4l-3 9L9 3l-3 9H2" />);
+    const Eye = createLucideIcon('Eye', <><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></>);
+    const EyeOff = createLucideIcon('EyeOff', <><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M2 12s3-7 10-7" /><path d="m2 2 20 20" /></>);
+    const Lock = createLucideIcon('Lock', <><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>);
+    const UserPlus = createLucideIcon('UserPlus', <><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><line x1="19" x2="19" y1="8" y2="14" /><line x1="22" x2="16" y1="11" y2="11" /></>);
+    const Mail = createLucideIcon('Mail', <><rect width="20" height="16" x="2" y="4" rx="2" /><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" /></>);
+
+    const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
+
+    const BANGLADESH_LOCATIONS = {
+      ঢাকা: ['ঢাকা', 'গাজীপুর', 'নারায়ণগঞ্জ', 'টাঙ্গাইল', 'ফরিদপুর', 'মাদারীপুর'],
+      চট্টগ্রাম: ['চট্টগ্রাম', 'ফেনী', 'লক্ষ্মীপুর', 'নোয়াখালী', 'কুমিল্লা', 'কক্সবাজার'],
+      রাজশাহী: ['রাজশাহী', 'বগুড়া', 'পাবনা', 'সিরাজগঞ্জ'],
+      খুলনা: ['খুলনা', 'যশোর', 'সাতক্ষীরা', 'কুষ্টিয়া'],
+      বরিশাল: ['বরিশাল', 'পটুয়াখালী', 'ভোলা', 'ঝালকাঠি'],
+      সিলেট: ['সিলেট', 'মৌলভীবাজার', 'হবিগঞ্জ', 'সুনামগঞ্জ'],
+      রংপুর: ['রংপুর', 'দিনাজপুর', 'গাইবান্ধা', 'কুড়িগ্রাম'],
+      ময়মনসিংহ: ['ময়মনসিংহ', 'জামালপুর', 'নেত্রকোনা', 'শেরপুর'],
+    };
+
+    const DISTRICT_UPAZILAS = {
+      ঢাকা: ['ধানমন্ডি', 'মিরপুর', 'উত্তরা', 'শাহবাগ', 'গুলশান', 'মোহাম্মদপুর', 'যাত্রাবাড়ী'],
+      গাজীপুর: ['গাজীপুর সদর', 'টঙ্গী', 'কালিয়াকৈর', 'কাপাসিয়া', 'শ্রীপুর'],
+      নারায়ণগঞ্জ: ['নারায়ণগঞ্জ সদর', 'চাষাড়া', 'রূপগঞ্জ', 'সোনারগাঁও', 'আড়াইহাজার'],
+      টাঙ্গাইল: ['টাঙ্গাইল সদর', 'মির্জাপুর', 'ঘাটাইল', 'মধুপুর', 'সখীপুর'],
+      ফরিদপুর: ['ফরিদপুর সদর', 'ভাঙ্গা', 'মধুখালী', 'নগরকান্দা'],
+      মাদারীপুর: ['মাদারীপুর সদর', 'কালকিনি', 'শিবচর', 'রাজৈর'],
+      চট্টগ্রাম: ['পাঁচলাইশ', 'হালিশহর', 'কোতোয়ালী', 'সীতাকুণ্ড', 'হাটহাজারী', 'পটিয়া'],
+      ফেনী: ['ফেনী সদর', 'দাগনভূঞা', 'ছাগলনাইয়া', 'পরশুরাম', 'ফুলগাজী', 'সোনাগাজী'],
+      লক্ষ্মীপুর: ['লক্ষ্মীপুর সদর', 'রায়পুর', 'রামগঞ্জ', 'রামগতি', 'কমলনগর'],
+      নোয়াখালী: ['নোয়াখালী সদর', 'বেগমগঞ্জ', 'চাটখিল', 'সোনাইমুড়ী', 'কোম্পানীগঞ্জ'],
+      কুমিল্লা: ['কুমিল্লা সদর', 'চান্দিনা', 'দাউদকান্দি', 'লাকসাম', 'মুরাদনগর'],
+      কক্সবাজার: ['কক্সবাজার সদর', 'রামু', 'উখিয়া', 'টেকনাফ', 'চকরিয়া'],
+      রাজশাহী: ['বোয়ালিয়া', 'পবা', 'গোদাগাড়ী', 'পুঠিয়া', 'তানোর'],
+      বগুড়া: ['বগুড়া সদর', 'শেরপুর', 'শাজাহানপুর', 'কাহালু', 'দুপচাঁচিয়া'],
+      পাবনা: ['পাবনা সদর', 'ঈশ্বরদী', 'সাঁথিয়া', 'বেড়া', 'সুজানগর'],
+      সিরাজগঞ্জ: ['সিরাজগঞ্জ সদর', 'উল্লাপাড়া', 'শাহজাদপুর', 'বেলকুচি', 'কাজিপুর'],
+      খুলনা: ['খুলনা সদর', 'সোনাডাঙ্গা', 'দৌলতপুর', 'ডুমুরিয়া', 'ফুলতলা'],
+      যশোর: ['যশোর সদর', 'বেনাপোল', 'ঝিকরগাছা', 'মনিরামপুর', 'অভয়নগর'],
+      সাতক্ষীরা: ['সাতক্ষীরা সদর', 'কালীগঞ্জ', 'শ্যামনগর', 'তালা', 'আশাশুনি'],
+      কুষ্টিয়া: ['কুষ্টিয়া সদর', 'ভেড়ামারা', 'মিরপুর', 'কুমারখালী', 'দৌলতপুর'],
+      বরিশাল: ['বরিশাল সদর', 'বাকেরগঞ্জ', 'বাবুগঞ্জ', 'উজিরপুর', 'গৌরনদী'],
+      পটুয়াখালী: ['পটুয়াখালী সদর', 'কলাপাড়া', 'বাউফল', 'দুমকি', 'গলাচিপা'],
+      ভোলা: ['ভোলা সদর', 'লালমোহন', 'চরফ্যাশন', 'বোরহানউদ্দিন', 'তজুমদ্দিন'],
+      ঝালকাঠি: ['ঝালকাঠি সদর', 'নলছিটি', 'রাজাপুর', 'কাঁঠালিয়া'],
+      সিলেট: ['সিলেট সদর', 'জৈন্তাপুর', 'গোলাপগঞ্জ', 'বিয়ানীবাজার', 'ফেঞ্চুগঞ্জ'],
+      মৌলভীবাজার: ['মৌলভীবাজার সদর', 'শ্রীমঙ্গল', 'কমলগঞ্জ', 'কুলাউড়া', 'বড়লেখা'],
+      হবিগঞ্জ: ['হবিগঞ্জ সদর', 'নবীগঞ্জ', 'চুনারুঘাট', 'মাধবপুর', 'বাহুবল'],
+      সুনামগঞ্জ: ['সুনামগঞ্জ সদর', 'ছাতক', 'দিরাই', 'জগন্নাথপুর', 'তাহিরপুর'],
+      রংপুর: ['রংপুর সদর', 'মিঠাপুকুর', 'পীরগঞ্জ', 'বদরগঞ্জ', 'কাউনিয়া'],
+      দিনাজপুর: ['দিনাজপুর সদর', 'বিরামপুর', 'ফুলবাড়ী', 'পার্বতীপুর', 'হাকিমপুর'],
+      গাইবান্ধা: ['গাইবান্ধা সদর', 'গোবিন্দগঞ্জ', 'সুন্দরগঞ্জ', 'পলাশবাড়ী', 'সাদুল্লাপুর'],
+      কুড়িগ্রাম: ['কুড়িগ্রাম সদর', 'নাগেশ্বরী', 'ভুরুঙ্গামারী', 'উলিপুর', 'রৌমারী'],
+      ময়মনসিংহ: ['ময়মনসিংহ সদর', 'ত্রিশাল', 'ভালুকা', 'গফরগাঁও', 'মুক্তাগাছা'],
+      জামালপুর: ['জামালপুর সদর', 'সরিষাবাড়ী', 'ইসলামপুর', 'মেলান্দহ', 'দেওয়ানগঞ্জ'],
+      নেত্রকোনা: ['নেত্রকোনা সদর', 'কেন্দুয়া', 'দুর্গাপুর', 'কলমাকান্দা', 'পূর্বধলা'],
+      শেরপুর: ['শেরপুর সদর', 'নালিতাবাড়ী', 'শ্রীবরদী', 'ঝিনাইগাতী', 'নকলা'],
+    };
+
+    const LOCATION_EN_MAP = {
+      lakshmipur: 'লক্ষ্মীপুর',
+      laxmipur: 'লক্ষ্মীপুর',
+      raipur: 'রায়পুর',
+      ramganj: 'রামগঞ্জ',
+      ramgati: 'রামগতি',
+      kamalnagar: 'কমলনগর',
+      feni: 'ফেনী',
+      daganbhuiyan: 'দাগনভূঞা',
+      chhagalnaiya: 'ছাগলনাইয়া',
+      parshuram: 'পরশুরাম',
+      fulgazi: 'ফুলগাজী',
+      sonagazi: 'সোনাগাজী',
+      chattogram: 'চট্টগ্রাম',
+      chittagong: 'চট্টগ্রাম',
+      panchlaish: 'পাঁচলাইশ',
+      halishahar: 'হালিশহর',
+      kotwali: 'কোতোয়ালী',
+      noakhali: 'নোয়াখালী',
+      cumilla: 'কুমিল্লা',
+      comilla: 'কুমিল্লা',
+      coxsbazar: 'কক্সবাজার',
+      dhaka: 'ঢাকা',
+      dhanmondi: 'ধানমন্ডি',
+      mirpur: 'মিরপুর',
+      uttara: 'উত্তরা',
+      shahbagh: 'শাহবাগ',
+      gulshan: 'গুলশান',
+      gazipur: 'গাজীপুর',
+      narayanganj: 'নারায়ণগঞ্জ',
+      rajshahi: 'রাজশাহী',
+      bogura: 'বগুড়া',
+      khulna: 'খুলনা',
+      sylhet: 'সিলেট',
+      rangpur: 'রংপুর',
+      barishal: 'বরিশাল',
+      mymensingh: 'ময়মনসিংহ',
+    };
+
+    const matchesSearchQuery = (query, donor) => {
+      const q = (query || '').trim().toLowerCase();
+      if (!q) return true;
+      const fields = [donor.name, donor.district, donor.upazila, donor.area, donor.division, donor.bloodGroup]
+        .filter(Boolean)
+        .map((s) => String(s).toLowerCase());
+      if (fields.some((f) => f.includes(q))) return true;
+      const mappedTerms = Object.entries(LOCATION_EN_MAP)
+        .filter(([enKey]) => enKey.includes(q) || q.includes(enKey))
+        .map(([, bnVal]) => bnVal.toLowerCase());
+      return mappedTerms.some((bnVal) => fields.some((f) => f.includes(bnVal)));
+    };
+
+    const getUpazilasByDistrict = (district) => DISTRICT_UPAZILAS[district] || [];
+
+    const getDaysSinceDonation = (dateString) => {
+      if (!dateString) return 999;
+      const lastDate = new Date(dateString);
+      const today = new Date();
+      return Math.floor((today - lastDate) / (1000 * 60 * 60 * 24));
+    };
+
+    const isResting = (dateString) => getDaysSinceDonation(dateString) < 90;
+    const getDaysUntilEligible = (dateString) => Math.max(0, 90 - getDaysSinceDonation(dateString));
+
+    const hashPassword = (raw) => {
+      let hash = 0;
+      const str = `DropLife_Salt_2026::${raw}`;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        hash = (hash << 5) - hash + ch;
+        hash |= 0;
+      }
+      return `dlh_${Math.abs(hash).toString(36)}_${btoa(unescape(encodeURIComponent(str))).slice(0, 12)}`;
+    };
+
+    const STORAGE_KEYS = {
+      ADMIN_ACCOUNTS: 'droplife_admin_accounts_v1',
+      ADMIN_SETTINGS: 'droplife_admin_settings_v1',
+      ADMIN_LOGS: 'droplife_admin_logs_v1',
+      REPORTS: 'droplife_reports_v1',
+      BROADCASTS: 'droplife_broadcasts_v1',
+      DONORS: 'droplife_donors_v1',
+      DONOR_ACCOUNTS: 'droplife_donor_accounts_v1',
+      REQUESTS: 'droplife_requests_v1',
+      COMPLETED_DONATIONS: 'droplife_completed_donations_v1',
+    };
+
+    const ADMIN_PERMISSION_LIST = [
+      { key: 'overview', label: 'ওভারভিউ' },
+      { key: 'donors', label: 'ডোনার ম্যানেজমেন্ট' },
+      { key: 'requests', label: 'রক্তের অনুরোধ' },
+      { key: 'reports', label: 'রিপোর্টস ও মডারেশন' },
+      { key: 'broadcast', label: 'নোটিশ ও ক্যাম্পেইন' },
+      { key: 'settings', label: 'সিস্টেম সেটিংস' },
+      { key: 'logs', label: 'অ্যাক্টিভিটি লগ' },
+    ];
+
+    const DEFAULT_SUPER_ADMIN = {
+      id: 'super-admin-1',
+      name: 'সুপার অ্যাডমিন',
+      username: 'Admin',
+      passwordHash: hashPassword('Admin@1234'),
+      role: 'super_admin',
+      district: 'সকল জেলা',
+      active: true,
+      permissions: ['overview', 'donors', 'requests', 'reports', 'subadmins', 'broadcast', 'settings', 'logs'],
+    };
+
+    const loadStored = (key, fallback) => {
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        return parsed ?? fallback;
+      } catch (e) {
+        return fallback;
+      }
+    };
+
+    const saveStored = (key, value) => {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (e) {}
+    };
+
+    const INITIAL_DONORS = [];
+
+    const INITIAL_REQUESTS = [];
+
+    const DropLifeLogo = ({ size = 'sm' }) => {
+      const isSmall = size === 'sm';
+      return (
+        <div className="flex items-center gap-2.5 group">
+          <div className={`${isSmall ? 'w-11 h-11' : 'w-14 h-14'} rounded-xl bg-white flex items-center justify-center shadow-sm overflow-hidden shrink-0 border border-gray-200/80 transition-transform duration-300 group-hover:scale-105`}>
+            <img
+              src="https://lh3.googleusercontent.com/d/19MMOcD-DsBOR43Uk9rfcJ5Y-uR2p376O"
+              alt="DropLife Logo"
+              className="w-full h-full object-contain p-0.5"
+            />
+          </div>
+          <div className="leading-tight">
+            <div className="font-extrabold tracking-tight text-lg text-[#202124]">
+              Drop<span className="text-[#D71935]">Life</span>
+            </div>
+            <div className="text-[10px] font-semibold italic text-gray-500">
+              Every Drop Saves a Life
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    function App() {
+      const [activeTab, setActiveTab] = useState('home');
+      const [user, setUser] = useState(null);
+      const [showAuthModal, setShowAuthModal] = useState(false);
+      const [showNotificationDrawer, setShowNotificationDrawer] = useState(false);
+      const [toast, setToast] = useState(null);
+
+      const [donors, setDonors] = useState(() => loadStored(STORAGE_KEYS.DONORS, INITIAL_DONORS));
+      const [donorAccounts, setDonorAccounts] = useState(() => loadStored(STORAGE_KEYS.DONOR_ACCOUNTS, []));
+      const [requests, setRequests] = useState(() => loadStored(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS));
+      const [completedRecords, setCompletedRecords] = useState(() => loadStored('droplife_completed_records_v1', []));
+      const totalCompletedDonations = completedRecords.length;
+      const [cloudStatus, setCloudStatus] = useState('local');
+      const [searchQuery, setSearchQuery] = useState('');
+      const [selectedGroup, setSelectedGroup] = useState('');
+      const [inquiryQuery, setInquiryQuery] = useState('');
+      const [selectedDivision, setSelectedDivision] = useState('');
+      const [selectedDistrict, setSelectedDistrict] = useState('');
+      const [selectedUpazila, setSelectedUpazila] = useState('');
+      const [onlyActiveDonors, setOnlyActiveDonors] = useState(false);
+
+      const [notifications, setNotifications] = useState([
+        { id: 1, title: 'জরুরি O+ রক্তের অনুরোধ', message: 'ফেনী সদর হাসপাতালে ২ ব্যাগ O+ রক্ত প্রয়োজন।', time: '১০ মিনিট আগে', read: false },
+        { id: 2, title: 'DropLife-এ স্বাগতম', message: 'রক্তদাতা হিসেবে নিবন্ধন করে জীবন বাঁচাতে অংশ নিন।', time: '১ ঘণ্টা আগে', read: true },
+      ]);
+
+      const [donorForm, setDonorForm] = useState({
+        name: '', bloodGroup: 'O+', division: 'চট্টগ্রাম', district: 'ফেনী', upazila: '', phone: '', password: '', lastDonation: '', consent: true,
+      });
+      const [showRegisterPass, setShowRegisterPass] = useState(false);
+      const [registrationSuccess, setRegistrationSuccess] = useState(false);
+      const [userLoginForm, setUserLoginForm] = useState({ phone: '', password: '' });
+      const [showUserLoginPass, setShowUserLoginPass] = useState(false);
+      const [showReqForm, setShowReqForm] = useState(false);
+      const [reqForm, setReqForm] = useState({
+        bloodGroup: 'O+',
+        hospital: '',
+        district: 'ফেনী',
+        upazila: '',
+        bags: 1,
+        category: 'জরুরি',
+        contact: '',
+      });
+
+      const showToastMessage = (msg) => {
+        setToast(msg);
+        window.clearTimeout(window.__dropLifeToastTimer);
+        window.__dropLifeToastTimer = window.setTimeout(() => {
+          setToast(null);
+        }, 3200);
+      };
+
+      const [adminAccounts, setAdminAccounts] = useState(() => {
+        const saved = loadStored(STORAGE_KEYS.ADMIN_ACCOUNTS, null);
+        if (Array.isArray(saved) && saved.some((a) => a.role === 'super_admin')) return saved;
+        return [DEFAULT_SUPER_ADMIN];
+      });
+      const [adminSession, setAdminSession] = useState(null);
+      const [showAdminLogin, setShowAdminLogin] = useState(false);
+      const [adminLoginForm, setAdminLoginForm] = useState({ username: '', password: '' });
+      const [showAdminPass, setShowAdminPass] = useState(false);
+      const [adminTab, setAdminTab] = useState('overview');
+
+      const [adminSettings, setAdminSettings] = useState(() => loadStored(STORAGE_KEYS.ADMIN_SETTINGS, { restDays: 90, requestExpiryDays: 3 }));
+      const [reports, setReports] = useState(() =>
+        loadStored(STORAGE_KEYS.REPORTS, [
+          { id: 'rep-1', targetType: 'donor', targetId: 2, targetName: 'তানিয়া আক্তার', reason: 'ভুল ফোন নম্বর', status: 'pending', date: '২০২৬-১২-১৯' },
+          { id: 'rep-2', targetType: 'request', targetId: 1, targetName: 'ফেনী সদর হাসপাতাল (O+)', reason: 'সন্দেহজনক তথ্য', status: 'pending', date: '২০২৬-১২-১৯' },
+        ])
+      );
+      const [broadcasts, setBroadcasts] = useState(() => loadStored(STORAGE_KEYS.BROADCASTS, []));
+      const [activityLogs, setActivityLogs] = useState(() =>
+        loadStored(STORAGE_KEYS.ADMIN_LOGS, [
+          { id: 'log-init', actorName: 'সিস্টেম', actorRole: 'সিস্টেম', username: 'system', action: 'DropLife অ্যাডমিন কন্ট্রোল প্যানেল চালু হয়েছে।', timestamp: new Date().toLocaleString('bn-BD') },
+        ])
+      );
+
+      const [adminDonorFilter, setAdminDonorFilter] = useState({ q: '', bloodGroup: '', status: '' });
+      const [adminReqFilter, setAdminReqFilter] = useState('all');
+      const [logSearch, setLogSearch] = useState('');
+      const [broadcastForm, setBroadcastForm] = useState({ title: '', message: '', division: '', district: '', upazila: '' });
+      const [subAdminForm, setSubAdminForm] = useState({ id: null, name: '', username: '', password: '', district: 'সকল জেলা', permissions: ['overview', 'donors', 'requests'] });
+      const [superCredForm, setSuperCredForm] = useState({ currentPassword: '', newUsername: '', newPassword: '', confirmPassword: '' });
+      const [confirmDialog, setConfirmDialog] = useState(null);
+
+      useEffect(() => { saveStored(STORAGE_KEYS.DONORS, donors); }, [donors]);
+      useEffect(() => { saveStored(STORAGE_KEYS.DONOR_ACCOUNTS, donorAccounts); }, [donorAccounts]);
+      useEffect(() => { saveStored(STORAGE_KEYS.REQUESTS, requests); }, [requests]);
+      useEffect(() => {
+        saveStored('droplife_completed_records_v1', completedRecords);
+        saveStored(STORAGE_KEYS.COMPLETED_DONATIONS, completedRecords.length);
+      }, [completedRecords]);
+      useEffect(() => {
+        if (!adminSession) return;
+
+        const forceAdminLogout = (reason) => {
+          addLog(reason, adminSession);
+          setAdminSession(null);
+          setAdminTab('overview');
+        };
+
+        if (activeTab !== 'admin') {
+          forceAdminLogout('অ্যাডমিন প্যানেল থেকে অন্য ট্যাবে যাওয়ায় স্বয়ংক্রিয়ভাবে লগ-আউট হয়েছে।');
+          return;
+        }
+
+        const handleVisibilityChange = () => {
+          if (document.hidden) {
+            forceAdminLogout('অ্যাডমিন ট্যাব লুকানো/পরিবর্তিত হওয়ায় স্বয়ংক্রিয়ভাবে লগ-আউট হয়েছে।');
+          }
+        };
+
+        const handlePageExit = () => {
+          setAdminSession(null);
+          setAdminTab('overview');
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('pagehide', handlePageExit);
+        window.addEventListener('beforeunload', handlePageExit);
+
+        return () => {
+          document.removeEventListener('visibilitychange', handleVisibilityChange);
+          window.removeEventListener('pagehide', handlePageExit);
+          window.removeEventListener('beforeunload', handlePageExit);
+        };
+      }, [activeTab, adminSession]);
+
+      useEffect(() => {
+        let unsubscribe = () => {};
+        let active = true;
+        if (!window.__dropLifeDeviceId) window.__dropLifeDeviceId = `dev-${Math.random().toString(36).slice(2, 9)}`;
+
+        const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('droplife_sync_v1') : null;
+        const applyRemoteState = (data) => {
+          if (!active || !data || data.__sourceDevice === window.__dropLifeDeviceId) return;
+          if (Array.isArray(data.donors)) setDonors(data.donors);
+          if (Array.isArray(data.requests)) setRequests(data.requests);
+          if (Array.isArray(data.completedRecords)) setCompletedRecords(data.completedRecords);
+          if (Array.isArray(data.reports)) setReports(data.reports);
+        };
+
+        if (channel) {
+          channel.onmessage = (ev) => applyRemoteState(ev.data);
+        }
+
+        const handleStorage = (ev) => {
+          if (!ev || !ev.key) return;
+          if (ev.key === STORAGE_KEYS.DONORS) setDonors(loadStored(STORAGE_KEYS.DONORS, INITIAL_DONORS));
+          if (ev.key === STORAGE_KEYS.REQUESTS) setRequests(loadStored(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS));
+          if (ev.key === 'droplife_completed_records_v1') setCompletedRecords(loadStored('droplife_completed_records_v1', []));
+          if (ev.key === STORAGE_KEYS.REPORTS) setReports(loadStored(STORAGE_KEYS.REPORTS, []));
+        };
+        window.addEventListener('storage', handleStorage);
+
+        (async () => {
+          const cloud = window.__DropLifeCloud;
+          if (!cloud || !(await cloud.init()) || !active) return;
+          setCloudStatus('synced');
+          unsubscribe = cloud.subscribe(
+            (data) => applyRemoteState(data),
+            () => setCloudStatus('local')
+          );
+        })();
+        return () => {
+          active = false;
+          unsubscribe();
+          window.removeEventListener('storage', handleStorage);
+          if (channel) channel.close();
+        };
+      }, []);
+
+      const pushCloudState = (patch = {}) => {
+        if (!window.__dropLifeDeviceId) window.__dropLifeDeviceId = `dev-${Math.random().toString(36).slice(2, 9)}`;
+        const payload = {
+          donors,
+          requests,
+          completedRecords,
+          totalCompletedDonations: completedRecords.length,
+          reports,
+          __sourceDevice: window.__dropLifeDeviceId,
+          updatedAt: Date.now(),
+          ...patch,
+        };
+        try {
+          if (typeof BroadcastChannel !== 'undefined') {
+            const ch = new BroadcastChannel('droplife_sync_v1');
+            ch.postMessage(payload);
+            ch.close();
+          }
+        } catch (e) {}
+
+        const cloud = window.__DropLifeCloud;
+        if (!cloud || !cloud.enabled) return;
+        cloud.save(payload);
+      };
+
+      const syncCompletedDonationsEverywhere = (nextRecords, nextRequests = null) => {
+        const nextTotal = nextRecords.length;
+        setCompletedRecords(nextRecords);
+        saveStored('droplife_completed_records_v1', nextRecords);
+        saveStored(STORAGE_KEYS.COMPLETED_DONATIONS, nextTotal);
+        if (Array.isArray(nextRequests)) {
+          setRequests(nextRequests);
+          saveStored(STORAGE_KEYS.REQUESTS, nextRequests);
+        }
+        pushCloudState({
+          completedRecords: nextRecords,
+          totalCompletedDonations: nextTotal,
+          ...(Array.isArray(nextRequests) ? { requests: nextRequests } : {}),
+        });
+      };
+
+      const addLog = (action, actor = adminSession) => {
+        const entry = {
+          id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          actorName: actor ? actor.name : 'সিস্টেম',
+          actorRole: actor ? (actor.role === 'super_admin' ? 'সুপার অ্যাডমিন' : 'সাব-অ্যাডমিন') : 'সিস্টেম',
+          username: actor ? actor.username : 'system',
+          action,
+          timestamp: new Date().toLocaleString('bn-BD'),
+        };
+        setActivityLogs((prev) => {
+          const next = [entry, ...prev].slice(0, 200);
+          saveStored(STORAGE_KEYS.ADMIN_LOGS, next);
+          return next;
+        });
+      };
+
+      const updateAdminAccounts = (updater) => {
+        setAdminAccounts((prev) => {
+          const next = typeof updater === 'function' ? updater(prev) : updater;
+          saveStored(STORAGE_KEYS.ADMIN_ACCOUNTS, next);
+          return next;
+        });
+      };
+
+      const hasPermission = (perm) => {
+        if (!adminSession) return false;
+        if (adminSession.role === 'super_admin') return true;
+        return Array.isArray(adminSession.permissions) && adminSession.permissions.includes(perm);
+      };
+
+      const handleAdminLogin = (e) => {
+        e.preventDefault();
+        const uname = adminLoginForm.username.trim();
+        const passHash = hashPassword(adminLoginForm.password);
+        const found = adminAccounts.find(
+          (a) => a.username.toLowerCase() === uname.toLowerCase() && a.passwordHash === passHash
+        );
+        if (!found) return showToastMessage('ইউজারনেম অথবা পাসওয়ার্ড ভুল হয়েছে।');
+        if (!found.active) return showToastMessage('এই অ্যাকাউন্টটি নিষ্ক্রিয় (বন্ধ) করা আছে।');
+        setAdminSession(found);
+        setShowAdminLogin(false);
+        setAdminLoginForm({ username: '', password: '' });
+        setActiveTab('admin');
+        setAdminTab(found.role === 'super_admin' ? 'overview' : found.permissions[0] || 'overview');
+        addLog('অ্যাডমিন প্যানেলে লগইন করেছেন।', found);
+        showToastMessage(`স্বাগতম, ${found.name}!`);
+      };
+
+      const handleAdminLogout = () => {
+        addLog('অ্যাডমিন প্যানেল থেকে লগআউট করেছেন।');
+        setAdminSession(null);
+        setActiveTab('home');
+        showToastMessage('অ্যাডমিন লগআউট সম্পন্ন হয়েছে।');
+      };
+
+      const handleUpdateSuperCredentials = (e) => {
+        e.preventDefault();
+        if (!adminSession || adminSession.role !== 'super_admin') return;
+        if (hashPassword(superCredForm.currentPassword) !== adminSession.passwordHash) {
+          return showToastMessage('বর্তমান পাসওয়ার্ডটি সঠিক নয়।');
+        }
+        const newU = superCredForm.newUsername.trim() || adminSession.username;
+        if (adminAccounts.some((a) => a.id !== adminSession.id && a.username.toLowerCase() === newU.toLowerCase())) {
+          return showToastMessage('এই ইউজারনেমটি ইতিমধ্যে ব্যবহৃত হচ্ছে।');
+        }
+        if (superCredForm.newPassword && superCredForm.newPassword !== superCredForm.confirmPassword) {
+          return showToastMessage('নতুন পাসওয়ার্ড ও নিশ্চিতকরণ পাসওয়ার্ড মিলছে না।');
+        }
+        const updated = {
+          ...adminSession,
+          username: newU,
+          passwordHash: superCredForm.newPassword ? hashPassword(superCredForm.newPassword) : adminSession.passwordHash,
+        };
+        updateAdminAccounts((prev) => prev.map((a) => (a.id === adminSession.id ? updated : a)));
+        setAdminSession(updated);
+        setSuperCredForm({ currentPassword: '', newUsername: '', newPassword: '', confirmPassword: '' });
+        addLog(`সুপার অ্যাডমিনের ইউজারনেম/পাসওয়ার্ড আপডেট করা হয়েছে (${newU})।`, updated);
+        showToastMessage('সুপার অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড সফলভাবে আপডেট হয়েছে!');
+      };
+
+      const handleSaveSubAdmin = (e) => {
+        e.preventDefault();
+        if (!subAdminForm.name.trim() || !subAdminForm.username.trim()) return showToastMessage('নাম ও ইউজারনেম অবশ্যই দিতে হবে।');
+        if (adminAccounts.some((a) => a.id !== subAdminForm.id && a.username.toLowerCase() === subAdminForm.username.trim().toLowerCase())) {
+          return showToastMessage('এই ইউজারনেমটি ইতিমধ্যে ব্যবহৃত হচ্ছে।');
+        }
+        if (!subAdminForm.id && !subAdminForm.password) return showToastMessage('নতুন সাব-অ্যাডমিনের জন্য পাসওয়ার্ড দিন।');
+        if (subAdminForm.id) {
+          updateAdminAccounts((prev) =>
+            prev.map((a) =>
+              a.id === subAdminForm.id
+                ? { ...a, name: subAdminForm.name.trim(), username: subAdminForm.username.trim(), district: subAdminForm.district, permissions: subAdminForm.permissions, passwordHash: subAdminForm.password ? hashPassword(subAdminForm.password) : a.passwordHash }
+                : a
+            )
+          );
+          addLog(`সাব-অ্যাডমিন আপডেট করা হয়েছে: ${subAdminForm.name} (${subAdminForm.username})`);
+          showToastMessage('সাব-অ্যাডমিন তথ্য আপডেট হয়েছে।');
+        } else {
+          const newSub = {
+            id: `sub-${Date.now()}`,
+            name: subAdminForm.name.trim(),
+            username: subAdminForm.username.trim(),
+            passwordHash: hashPassword(subAdminForm.password),
+            role: 'sub_admin',
+            district: subAdminForm.district,
+            active: true,
+            permissions: subAdminForm.permissions,
+          };
+          updateAdminAccounts((prev) => [...prev, newSub]);
+          addLog(`নতুন সাব-অ্যাডমিন তৈরি করা হয়েছে: ${newSub.name} (${newSub.username})`);
+          showToastMessage('নতুন সাব-অ্যাডমিন সফলভাবে তৈরি হয়েছে!');
+        }
+        setSubAdminForm({ id: null, name: '', username: '', password: '', district: 'সকল জেলা', permissions: ['overview', 'donors', 'requests'] });
+      };
+
+      const handlePublishBroadcast = (e) => {
+        e.preventDefault();
+        if (!broadcastForm.title.trim() || !broadcastForm.message.trim()) return showToastMessage('শিরোনাম ও বার্তা উভয়ই লিখুন।');
+        const targetParts = [];
+        if (broadcastForm.division) targetParts.push(`${broadcastForm.division} বিভাগ`);
+        if (broadcastForm.district) targetParts.push(`${broadcastForm.district} জেলা`);
+        if (broadcastForm.upazila) targetParts.push(`${broadcastForm.upazila} উপজেলা`);
+        const targetLabel = targetParts.length > 0 ? targetParts.join(' → ') : 'সকল ব্যবহারকারী (সকল জেলা)';
+
+        const item = { id: `bc-${Date.now()}`, ...broadcastForm, target: targetLabel, date: new Date().toLocaleString('bn-BD') };
+        setBroadcasts((prev) => {
+          const next = [item, ...prev];
+          saveStored(STORAGE_KEYS.BROADCASTS, next);
+          return next;
+        });
+        setNotifications((prev) => [{ id: item.id, title: `📢 ${item.title} (${item.target})`, message: item.message, time: 'এইমাত্র', read: false }, ...prev]);
+        addLog(`নোটিশ/ক্যাম্পেইন প্রকাশ করা হয়েছে: ${item.title} (${item.target})`);
+        setBroadcastForm({ title: '', message: '', division: '', district: '', upazila: '' });
+        showToastMessage('নোটিশ সফলভাবে প্রকাশ করা হয়েছে!');
+      };
+
+      const handleResetSearchFilters = () => {
+        setSearchQuery('');
+        setSelectedGroup('');
+        setSelectedDivision('');
+        setSelectedDistrict('');
+        setSelectedUpazila('');
+        setOnlyActiveDonors(false);
+        showToastMessage('সকল ফিল্টার রিসেট করা হয়েছে।');
+      };
+
+      const unreadCount = notifications.filter((n) => !n.read).length;
+
+      const filteredDonors = useMemo(() => {
+        return donors.filter((d) => {
+          if (d.suspended) return false;
+          const matchGroup = selectedGroup ? d.bloodGroup === selectedGroup : true;
+          const matchDiv = selectedDivision ? d.division === selectedDivision : true;
+          const matchDist = selectedDistrict ? d.district === selectedDistrict : true;
+          const matchUpazila = selectedUpazila ? d.upazila.toLowerCase().includes(selectedUpazila.trim().toLowerCase()) : true;
+          const matchActive = onlyActiveDonors ? d.available && !isResting(d.lastDonation) : true;
+          return matchGroup && matchDiv && matchDist && matchUpazila && matchActive && matchesSearchQuery(searchQuery, d);
+        });
+      }, [donors, selectedGroup, selectedDivision, selectedDistrict, selectedUpazila, onlyActiveDonors, searchQuery]);
+
+      const handleDonorRegister = (e) => {
+        e.preventDefault();
+        if (registrationSuccess) {
+          setActiveTab('profile');
+          return;
+        }
+        if (!donorForm.name || !donorForm.phone || !donorForm.upazila || !donorForm.password) {
+          return showToastMessage('অনুগ্রহ করে নাম, মোবাইল নম্বর, উপজেলা ও পাসওয়ার্ড পূরণ করুন।');
+        }
+        const cleanedPhone = donorForm.phone.replace(/[\s-]/g, '');
+        const bdPhoneRegex = /^01[3-9]\d{8}$/;
+        if (!bdPhoneRegex.test(cleanedPhone)) {
+          return showToastMessage('আপনার নাম্বারটি ভুল, সঠিক নাম্বার যুক্ত করুন।');
+        }
+        if (donorForm.password.length < 4) {
+          return showToastMessage('পাসওয়ার্ড অন্তত ৪ অক্ষরের হতে হবে।');
+        }
+
+        const passHash = hashPassword(donorForm.password);
+        const existingAccountIdx = donorAccounts.findIndex((a) => a.phone === cleanedPhone);
+        const newAccount = {
+          id: existingAccountIdx >= 0 ? donorAccounts[existingAccountIdx].id : Date.now(),
+          name: donorForm.name.trim(),
+          bloodGroup: donorForm.bloodGroup,
+          division: donorForm.division,
+          district: donorForm.district,
+          upazila: donorForm.upazila,
+          phone: cleanedPhone,
+          passwordHash: passHash,
+          lastDonation: donorForm.lastDonation,
+          totalDonations: donorForm.lastDonation ? 1 : 0,
+        };
+
+        setDonorAccounts((prev) => {
+          if (existingAccountIdx >= 0) {
+            const copy = [...prev];
+            copy[existingAccountIdx] = newAccount;
+            return copy;
+          }
+          return [newAccount, ...prev];
+        });
+
+        setDonors((prev) => {
+          const existingDonorIdx = prev.findIndex((d) => !d.isDemo && d.phone === cleanedPhone);
+          const donorRecord = {
+            id: existingDonorIdx >= 0 ? prev[existingDonorIdx].id : Date.now(),
+            name: donorForm.name.trim(),
+            bloodGroup: donorForm.bloodGroup,
+            division: donorForm.division,
+            district: donorForm.district,
+            upazila: donorForm.upazila,
+            area: donorForm.upazila,
+            phone: cleanedPhone,
+            lastDonation: donorForm.lastDonation,
+            available: true,
+            isDemo: false,
+          };
+          if (existingDonorIdx >= 0) {
+            const copy = [...prev];
+            copy[existingDonorIdx] = donorRecord;
+            return copy;
+          }
+          return [donorRecord, ...prev];
+        });
+
+        setUser({
+          name: newAccount.name,
+          bloodGroup: newAccount.bloodGroup,
+          district: newAccount.district,
+          phone: newAccount.phone,
+          lastDonation: newAccount.lastDonation,
+          totalDonations: newAccount.totalDonations,
+        });
+        setRegistrationSuccess(true);
+        showToastMessage('রক্তদাতা হিসেবে আপনার নিবন্ধন সম্পন্ন হয়েছে!');
+        setActiveTab('profile');
+      };
+
+      const handleDonorLogin = (e) => {
+        e.preventDefault();
+        const cleanedPhone = userLoginForm.phone.replace(/[\s-]/g, '');
+        const bdPhoneRegex = /^01[3-9]\d{8}$/;
+        if (!bdPhoneRegex.test(cleanedPhone)) {
+          return showToastMessage('আপনার নাম্বারটি ভুল, সঠিক নাম্বার যুক্ত করুন।');
+        }
+        const found = donorAccounts.find(
+          (a) => a.phone === cleanedPhone && a.passwordHash === hashPassword(userLoginForm.password)
+        );
+        if (!found) {
+          return showToastMessage('মোবাইল নম্বর অথবা পাসওয়ার্ড ভুল হয়েছে।');
+        }
+        setUser({
+          name: found.name,
+          bloodGroup: found.bloodGroup,
+          district: found.district,
+          phone: found.phone,
+          lastDonation: found.lastDonation,
+          totalDonations: found.totalDonations || 0,
+        });
+        setRegistrationSuccess(true);
+        setShowAuthModal(false);
+        setUserLoginForm({ phone: '', password: '' });
+        setActiveTab('profile');
+        showToastMessage(`স্বাগতম, ${found.name}!`);
+      };
+
+      const handleAddRequest = (e) => {
+        e.preventDefault();
+        if (!reqForm.hospital || !reqForm.contact) return showToastMessage('হাসপাতালের নাম ও মোবাইল নম্বর দিন।');
+        const cleanedPhone = reqForm.contact.replace(/[\s-]/g, '');
+        const bdPhoneRegex = /^01[3-9]\d{8}$/;
+        if (!bdPhoneRegex.test(cleanedPhone)) {
+          return showToastMessage('আপনার নাম্বারটি ভুল, সঠিক নাম্বার যুক্ত করুন।');
+        }
+        const newReq = { id: Date.now(), ...reqForm, contact: cleanedPhone, date: 'আজ', isDemo: false };
+        const nextRequests = [newReq, ...requests];
+        setRequests(nextRequests);
+        saveStored(STORAGE_KEYS.REQUESTS, nextRequests);
+        pushCloudState({ requests: nextRequests });
+        setNotifications((prev) => [{ id: `notif-${Date.now()}`, title: `🚨 জরুরি ${newReq.bloodGroup} রক্তের অনুরোধ`, message: `${newReq.hospital}, ${newReq.district}-এ ${newReq.bags} ব্যাগ রক্ত প্রয়োজন।`, time: 'এইমাত্র', read: false }, ...prev]);
+        setShowReqForm(false);
+        setReqForm({ bloodGroup: 'O+', hospital: '', district: 'ফেনী', upazila: '', bags: 1, category: 'জরুরি', contact: '' });
+        showToastMessage('জরুরি রক্তের অনুরোধ সফলভাবে যুক্ত হয়েছে!');
+      };
+
+      const handleEnableBrowserPush = async () => {
+        if (!('Notification' in window)) return showToastMessage('আপনার ব্রাউজার পুশ নোটিফিকেশন সমর্থন করে না।');
+        if (Notification.permission === 'granted') return showToastMessage('ব্রাউজার নোটিফিকেশন ইতিমধ্যে চালু আছে!');
+        const res = await Notification.requestPermission();
+        showToastMessage(res === 'granted' ? 'ব্রাউজার পুশ নোটিফিকেশন চালু হয়েছে!' : 'অনুমতি বাতিল করা হয়েছে।');
+      };
+
+      const handleShareWhatsApp = (req) => {
+        const text = `🚨 *জরুরি রক্ত প্রয়োজন!* (${req.category})\nরক্তের গ্রুপ: *${req.bloodGroup}*\nপরিমাণ: ${req.bags} ব্যাগ\nকবে লাগবে: *${req.date || 'জরুরি'}*\nহাসপাতাল: ${req.hospital}\nএলাকা: ${req.upazila ? `${req.upazila}, ` : ''}${req.district}\nযোগাযোগ: ${req.contact}\n\n_(DropLife - Every Drop Saves a Life)_`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+      };
+
+      const handleMarkDonated = () => {
+        if (!user) return;
+        if (isResting(user.lastDonation)) return showToastMessage(`আপনি বিশ্রামে আছেন। আরও ${getDaysUntilEligible(user.lastDonation)} দিন পর আবার রক্ত দিতে পারবেন।`);
+        const today = new Date().toISOString().split('T')[0];
+        setUser((prev) => ({ ...prev, lastDonation: today, totalDonations: (prev.totalDonations || 0) + 1 }));
+        setDonors((prev) =>
+          prev.map((d) =>
+            d.phone === user.phone || d.name === user.name
+              ? { ...d, lastDonation: today, available: true }
+              : d
+          )
+        );
+        const selfRecord = {
+          id: `cmp-user-${Date.now()}`,
+          requestId: null,
+          bloodGroup: user.bloodGroup,
+          category: 'স্বেচ্ছায় দান',
+          hospital: 'প্রোফাইল থেকে আপডেট',
+          district: user.district || 'বাংলাদেশ',
+          upazila: '',
+          bags: 1,
+          contact: user.phone || '',
+          requestedDate: today,
+          completedAt: new Date().toLocaleString('bn-BD'),
+          verifiedBy: user.name,
+        };
+        const nextRecords = [selfRecord, ...completedRecords];
+        syncCompletedDonationsEverywhere(nextRecords);
+        showToastMessage('ধন্যবাদ! সফল রক্তদান হিসেবে গণনা করা হয়েছে।');
+      };
+
+      const handleCopyRequest = async (req) => {
+        const text = `জরুরি রক্ত প্রয়োজন!\nগ্রুপ: ${req.bloodGroup}\nপরিমাণ: ${req.bags} ব্যাগ\nকবে লাগবে: ${req.date || 'জরুরি'}\nহাসপাতাল: ${req.hospital}, ${req.district}\nযোগাযোগ: ${req.contact}\n(DropLife - Every Drop Saves a Life)`;
+        const copyWithFallback = () => {
+          const textArea = document.createElement('textarea');
+          textArea.value = text;
+          textArea.style.position = 'fixed';
+          textArea.style.left = '-9999px';
+          textArea.style.top = '0';
+          document.body.appendChild(textArea);
+          textArea.focus();
+          textArea.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(textArea);
+          return ok;
+        };
+
+        try {
+          if (copyWithFallback()) {
+            showToastMessage('অনুরোধের তথ্য কপি করা হয়েছে!');
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            showToastMessage('অনুরোধের তথ্য কপি করা হয়েছে!');
+          } else {
+            showToastMessage('কপি করা যায়নি।');
+          }
+        } catch (e) {
+          showToastMessage('কপি করা যায়নি।');
+        }
+      };
+
+      return (
+        <div className="min-h-screen bg-[#F7F7F9] text-[#202124] flex flex-col overflow-x-hidden">
+          <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-sm">
+            <div className="max-w-5xl mx-auto px-3 sm:px-4 h-[72px] flex items-center justify-between gap-2 sm:gap-4">
+              <button onClick={() => setActiveTab('home')} className="focus:outline-none text-left shrink-0">
+                <DropLifeLogo size="sm" />
+              </button>
+
+              <nav className="hidden md:flex items-center gap-1 bg-gray-50 p-1 rounded-2xl border border-gray-100">
+                {[
+                  { id: 'home', label: 'হোম', icon: Home },
+                  { id: 'search', label: 'খুঁজুন', icon: Search },
+                  { id: 'requests', label: 'অনুরোধ', icon: AlertCircle },
+                  { id: 'register', label: 'রক্তদাতা', icon: Heart },
+                  { id: 'profile', label: 'প্রোফাইল', icon: User },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isActive = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => setActiveTab(item.id)}
+                      className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-sm transition ${
+                        isActive ? 'bg-white text-[#D71935] font-bold shadow-sm' : 'text-gray-600 hover:text-gray-900 font-medium'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{item.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => {
+                    setShowNotificationDrawer(true);
+                    setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+                  }}
+                  className="relative p-2.5 rounded-full bg-gray-50 hover:bg-gray-100 border border-gray-100 text-gray-700"
+                  aria-label="নোটিফিকেশন"
+                >
+                  <Bell className="w-5 h-5" />
+                  {unreadCount > 0 && <span className="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-[#D71935] rounded-full ring-2 ring-white" />}
+                </button>
+                {user ? (
+                  <button onClick={() => setActiveTab('profile')} className="flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-red-50 border border-red-100 text-[#D71935] font-semibold text-sm">
+                    <span className="w-6 h-6 rounded-full bg-[#D71935] text-white flex items-center justify-center text-xs">{user.bloodGroup}</span>
+                    <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
+                  </button>
+                ) : (
+                  <button onClick={() => setShowAuthModal(true)} className="px-4 sm:px-5 py-2 rounded-full bg-[#D71935] hover:bg-[#A90F25] text-white text-sm font-semibold shadow-sm">
+                    লগইন
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <nav className="md:hidden border-t border-gray-100 bg-white px-2 py-1.5 flex items-center justify-around overflow-x-auto">
+              {[
+                { id: 'home', label: 'হোম', icon: Home },
+                { id: 'search', label: 'খুঁজুন', icon: Search },
+                { id: 'requests', label: 'অনুরোধ', icon: AlertCircle },
+                { id: 'register', label: 'রক্তদাতা', icon: Heart },
+                { id: 'profile', label: 'প্রোফাইল', icon: User },
+              ].map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs shrink-0 ${
+                      isActive ? 'bg-red-50 text-[#D71935] font-bold' : 'text-gray-600 font-medium'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </header>
+
+          <main className="max-w-5xl w-full mx-auto px-3 sm:px-4 pt-6 pb-12 flex-1">
+            {activeTab === 'home' && (
+              <div className="space-y-6 animate-fade-up">
+                <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#D71935] to-[#A90F25] text-white p-5 sm:p-8 shadow-md">
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-5">
+                    <div className="space-y-2 max-w-2xl">
+                      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-xs font-semibold">
+                        <Droplets className="w-3.5 h-3.5" /> DropLife • Every Drop Saves a Life
+                      </div>
+                      <h1 className="text-xl sm:text-3xl font-extrabold leading-tight">
+                        আপনার এক ব্যাগ রক্ত বাঁচাতে পারে একটি জীবন
+                      </h1>
+                      <p className="text-xs sm:text-sm text-white/90">
+                        ১৮ থেকে ৬০ বছর বয়সী সুস্থ মানুষ প্রতি ৩-৪ মাস পর পর নিরাপদে রক্তদান করতে পারেন।
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('register')}
+                      className="px-6 py-3 rounded-2xl bg-white text-[#D71935] font-bold text-sm shadow-sm hover:bg-red-50 shrink-0 self-start md:self-center"
+                    >
+                      আজই যুক্ত হোন
+                    </button>
+                  </div>
+                </section>
+
+                <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <button onClick={() => { setOnlyActiveDonors(false); setActiveTab('search'); }} className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm text-center hover:border-[#D71935]/40">
+                    <div className="text-2xl font-extrabold text-[#D71935]">{donors.length}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">নিবন্ধিত ডোনার দেখুন</div>
+                  </button>
+                  <button onClick={() => { setOnlyActiveDonors(true); setActiveTab('search'); }} className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm text-center hover:border-green-400">
+                    <div className="text-2xl font-extrabold text-green-600">{donors.filter((d) => d.available && !isResting(d.lastDonation)).length}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">সক্রিয় ডোনার দেখুন</div>
+                  </button>
+                  <button onClick={() => setActiveTab('requests')} className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm text-center hover:border-amber-400">
+                    <div className="text-2xl font-extrabold text-amber-600">{requests.length}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">সক্রিয় অনুরোধ</div>
+                  </button>
+                  <div className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm text-center">
+                    <div className="text-2xl font-extrabold text-purple-600">{totalCompletedDonations}</div>
+                    <div className="text-xs text-gray-500 mt-0.5">মোট সফল রক্তদান</div>
+                  </div>
+                </section>
+
+                <section className="space-y-3">
+                  <h2 className="text-base font-bold text-[#202124]">কীভাবে কাজ করে</h2>
+                  <div className="space-y-3">
+                    <div className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-red-50 text-[#D71935] flex items-center justify-center shrink-0"><Search className="w-5 h-5" /></div>
+                      <div><h3 className="font-bold text-sm">১. রক্তের গ্রুপ ও এলাকা দিন</h3><p className="text-xs text-gray-500 mt-0.5">আপনার আশেপাশের রক্তদাতাদের তালিকা দেখুন।</p></div>
+                    </div>
+                    <div className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-red-50 text-[#D71935] flex items-center justify-center shrink-0"><Heart className="w-5 h-5 animate-soft-pulse" /></div>
+                      <div><h3 className="font-bold text-sm">২. সরাসরি কল করুন</h3><p className="text-xs text-gray-500 mt-0.5">লগইন থাকলে ফোন নম্বর দেখে সাথে সাথে কল করতে পারবেন।</p></div>
+                    </div>
+                    <div className="card-hover bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-red-50 text-[#D71935] flex items-center justify-center shrink-0"><CheckCircle2 className="w-5 h-5" /></div>
+                      <div><h3 className="font-bold text-sm">৩. রক্তদান করুন, জীবন বাঁচান</h3><p className="text-xs text-gray-500 mt-0.5">রক্ত দেওয়ার পর প্রোফাইল আপডেট করুন, ব্যাজ জিতুন।</p></div>
+                    </div>
+                  </div>
+                </section>
+
+                <section onClick={() => { setActiveTab('requests'); setShowReqForm(true); }} className="card-hover cursor-pointer bg-[#140B0B] hover:bg-[#1E1010] text-white p-5 rounded-3xl shadow-md flex items-center justify-between gap-4">
+                  <div>
+                    <h3 className="font-bold text-base">রক্তের প্রয়োজন?</h3>
+                    <p className="text-xs text-gray-300 mt-0.5">জরুরি অনুরোধ পোস্ট করুন, আশেপাশের রক্তদাতারা জানবেন</p>
+                  </div>
+                  <div className="w-11 h-11 rounded-2xl bg-[#D71935]/15 flex items-center justify-center shrink-0 animate-soft-float"><Droplets className="w-6 h-6 text-[#D71935]" /></div>
+                </section>
+
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-base font-bold text-[#202124]">সাম্প্রতিক জরুরি অনুরোধ</h2>
+                    <button onClick={() => setActiveTab('requests')} className="text-xs font-semibold text-[#D71935] hover:underline flex items-center gap-0.5">
+                      সবগুলো দেখুন <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                    {requests.slice(0, 2).map((req) => (
+                      <div key={req.id} onClick={() => setActiveTab('requests')} className="card-hover cursor-pointer bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3 hover:border-red-100">
+                        <div className="flex items-start gap-3">
+                          <div className="w-11 h-11 rounded-xl bg-[#D71935] text-white font-bold flex items-center justify-center shrink-0">{req.bloodGroup}</div>
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${req.category === 'অতি জরুরি' ? 'bg-red-100 text-[#D71935]' : 'bg-amber-100 text-amber-800'}`}>{req.category}</span>
+                              {req.isDemo && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px]">ডেমো</span>}
+                            </div>
+                            <h3 className="font-bold text-sm mt-1">{req.hospital}</h3>
+                          </div>
+                        </div>
+                        <div className="pt-2 border-t border-gray-100 flex items-center justify-between text-xs">
+                          <span className="text-gray-500 flex items-center gap-1"><MapPin className="w-3.5 h-3.5" />{req.upazila ? `${req.upazila}, ` : ''}{req.district}</span>
+                          <span className="font-semibold text-[#D71935]">{req.bags} ব্যাগ • {req.date}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {activeTab === 'search' && (
+              <div className="space-y-5 animate-fade-up">
+                <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="নাম, জেলা বা উপজেলা লিখুন (বাংলা বা ইংরেজি)..."
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm focus:outline-none focus:border-[#D71935]"
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    <select value={selectedGroup} onChange={(e) => setSelectedGroup(e.target.value)} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                      <option value="">সকল রক্তের গ্রুপ</option>
+                      {BLOOD_GROUPS.map((bg) => <option key={bg} value={bg}>{bg}</option>)}
+                    </select>
+                    <select value={selectedDivision} onChange={(e) => { setSelectedDivision(e.target.value); setSelectedDistrict(''); setSelectedUpazila(''); }} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                      <option value="">সকল বিভাগ</option>
+                      {Object.keys(BANGLADESH_LOCATIONS).map((div) => <option key={div} value={div}>{div}</option>)}
+                    </select>
+                    <select value={selectedDistrict} onChange={(e) => { setSelectedDistrict(e.target.value); setSelectedUpazila(''); }} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                      <option value="">সকল জেলা</option>
+                      {(selectedDivision ? BANGLADESH_LOCATIONS[selectedDivision] : Object.values(BANGLADESH_LOCATIONS).flat()).map((dist) => <option key={dist} value={dist}>{dist}</option>)}
+                    </select>
+                    <select value={selectedUpazila} onChange={(e) => setSelectedUpazila(e.target.value)} disabled={!selectedDistrict} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm disabled:opacity-60">
+                      <option value="">{selectedDistrict ? 'সকল উপজেলা' : 'আগে জেলা সিলেক্ট করুন'}</option>
+                      {getUpazilasByDistrict(selectedDistrict).map((upa) => <option key={upa} value={upa}>{upa}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-xs sm:text-sm font-semibold">
+                      <input type="checkbox" checked={onlyActiveDonors} onChange={(e) => setOnlyActiveDonors(e.target.checked)} className="w-4 h-4 accent-[#D71935]" />
+                      <span>সক্রিয় ডোনার (শুধুমাত্র যারা এখন রক্ত দিতে পারবেন)</span>
+                    </label>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-gray-500">মোট ফলাফল: <strong className="text-[#202124]">{filteredDonors.length}</strong> জন</span>
+                      <button type="button" onClick={handleResetSearchFilters} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-700 hover:text-[#D71935] text-xs font-semibold border border-gray-200">
+                        <RotateCcw className="w-3.5 h-3.5" /> <span>রিসেট</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {filteredDonors.map((donor) => {
+                    const resting = isResting(donor.lastDonation);
+                    const daysLeft = getDaysUntilEligible(donor.lastDonation);
+                    return (
+                      <div key={donor.id} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between gap-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-12 h-12 rounded-xl bg-red-50 text-[#D71935] border border-red-100 font-extrabold text-lg flex items-center justify-center shrink-0">{donor.bloodGroup}</div>
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <h3 className="font-bold text-sm">{donor.name}</h3>
+                                {donor.isDemo && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px]">ডেমো প্রোফাইল</span>}
+                              </div>
+                              <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5"><MapPin className="w-3.5 h-3.5" /> {donor.upazila}, {donor.district}</p>
+                            </div>
+                          </div>
+                          <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold shrink-0 ${resting ? 'bg-amber-100 text-amber-800' : 'bg-green-100 text-green-700'}`}>
+                            {resting ? 'বিশ্রামে আছেন' : 'সক্রিয়'}
+                          </span>
+                        </div>
+                        <div className="pt-3 border-t border-gray-100 flex items-center justify-between gap-2">
+                          <span className="text-[11px] text-gray-500 flex items-center gap-1"><Clock className="w-3.5 h-3.5" />{resting ? `${daysLeft} দিন পর আবার রক্ত দিতে পারবেন` : `শেষ দান: ${donor.lastDonation || 'তথ্য নেই'}`}</span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              onClick={() => {
+                                const rep = { id: `rep-${Date.now()}`, targetType: 'donor', targetId: donor.id, targetName: donor.name, reason: 'ব্যবহারকারী কর্তৃক রিপোর্ট', status: 'pending', date: new Date().toISOString().split('T')[0] };
+                                setReports((prev) => { const next = [rep, ...prev]; saveStored(STORAGE_KEYS.REPORTS, next); return next; });
+                                showToastMessage('রিপোর্ট অ্যাডমিন প্যানেলে জমা হয়েছে।');
+                              }}
+                              className="p-2 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-500"
+                              title="রিপোর্ট করুন"
+                            >
+                              <ShieldAlert className="w-4 h-4" />
+                            </button>
+                            {donor.isDemo ? (
+                              <button onClick={() => showToastMessage('এটি একটি ডেমো প্রোফাইল; রিয়েল কল করা যাবে না।')} className="px-3.5 py-1.5 rounded-xl bg-[#D71935] text-white text-xs font-semibold flex items-center gap-1.5">
+                                <Phone className="w-3.5 h-3.5" /> কল করুন
+                              </button>
+                            ) : (
+                              <a href={`tel:${donor.phone}`} className="px-3.5 py-1.5 rounded-xl bg-[#D71935] text-white text-xs font-semibold flex items-center gap-1.5">
+                                <Phone className="w-3.5 h-3.5" /> কল করুন
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {filteredDonors.length === 0 && <div className="col-span-full text-center py-12 text-gray-500 text-sm">কোনো রক্তদাতা পাওয়া যায়নি। ফিল্টার পরিবর্তন করে আবার চেষ্টা করুন।</div>}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'requests' && (
+              <div className="space-y-5 animate-fade-up">
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+                  <div>
+                    <h2 className="text-lg font-extrabold">জরুরি রক্তের অনুরোধ</h2>
+                    <p className="text-xs text-gray-500">বর্তমানে {requests.filter((r) => r.status !== 'completed' && r.status !== 'expired').length}টি সক্রিয় অনুরোধ রয়েছে</p>
+                  </div>
+                  <button onClick={() => setShowReqForm((v) => !v)} className="px-4 py-2 rounded-xl bg-[#D71935] text-white text-xs font-bold flex items-center gap-1.5">
+                    <Plus className="w-4 h-4" /> নতুন অনুরোধ করুন
+                  </button>
+                </div>
+
+                {showReqForm && (
+                  <form onSubmit={handleAddRequest} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                    <h3 className="font-bold text-sm">রক্তের অনুরোধের তথ্য দিন</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      <select value={reqForm.bloodGroup} onChange={(e) => setReqForm({ ...reqForm, bloodGroup: e.target.value })} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                        {BLOOD_GROUPS.map((bg) => <option key={bg} value={bg}>{bg}</option>)}
+                      </select>
+                      <select value={reqForm.category} onChange={(e) => setReqForm({ ...reqForm, category: e.target.value })} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                        <option value="অতি জরুরি">অতি জরুরি</option>
+                        <option value="জরুরি">জরুরি</option>
+                        <option value="সাধারণ">সাধারণ</option>
+                      </select>
+                      <input type="number" min={1} max={10} value={reqForm.bags} onChange={(e) => setReqForm({ ...reqForm, bags: Number(e.target.value) || 1 })} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+                      <input type="text" value={reqForm.hospital} onChange={(e) => setReqForm({ ...reqForm, hospital: e.target.value })} placeholder="হাসপাতালের নাম *" className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" required />
+                      <select value={reqForm.district} onChange={(e) => setReqForm({ ...reqForm, district: e.target.value, upazila: '' })} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                        {Object.values(BANGLADESH_LOCATIONS).flat().map((dist) => <option key={dist} value={dist}>{dist}</option>)}
+                      </select>
+                      <select value={reqForm.upazila} onChange={(e) => setReqForm({ ...reqForm, upazila: e.target.value })} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm">
+                        <option value="">উপজেলা নির্বাচন করুন</option>
+                        {getUpazilasByDistrict(reqForm.district).map((upa) => <option key={upa} value={upa}>{upa}</option>)}
+                      </select>
+                      <input type="text" value={reqForm.contact} onChange={(e) => setReqForm({ ...reqForm, contact: e.target.value })} placeholder="যোগাযোগের মোবাইল নম্বর (01XXXXXXXXX) *" maxLength={14} className="px-3 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm sm:col-span-2 lg:col-span-3" required />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button type="button" onClick={() => setShowReqForm(false)} className="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">বাতিল</button>
+                      <button type="submit" className="px-5 py-2 rounded-xl bg-[#D71935] text-white text-xs font-bold">অনুরোধ পোস্ট করুন</button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {requests.map((req) => (
+                    <div key={req.id} className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                      <div className="flex items-start gap-3">
+                        <div className="w-12 h-12 rounded-xl bg-[#D71935] text-white font-extrabold flex items-center justify-center shrink-0">{req.bloodGroup}</div>
+                        <div>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${req.category === 'অতি জরুরি' ? 'bg-red-100 text-[#D71935]' : 'bg-amber-100 text-amber-800'}`}>{req.category}</span>
+                            {req.status === 'completed' && <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-[10px] font-bold">সম্পন্ন</span>}
+                            {req.status === 'expired' && <span className="px-2 py-0.5 rounded-full bg-gray-200 text-gray-700 text-[10px] font-bold">মেয়াদোত্তীর্ণ</span>}
+                            {req.isDemo && <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 text-[10px]">ডেমো</span>}
+                          </div>
+                          <h3 className="font-bold text-sm mt-1">{req.hospital}</h3>
+                          <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5"><MapPin className="w-3.5 h-3.5" />{req.upazila ? `${req.upazila}, ` : ''}{req.district} • {req.bags} ব্যাগ • {req.date}</p>
+                        </div>
+                      </div>
+                      <div className="pt-2.5 border-t border-gray-100 flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => handleCopyRequest(req)} className="px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-semibold flex items-center gap-1"><Share2 className="w-3.5 h-3.5" /> কপি</button>
+                          <button onClick={() => handleShareWhatsApp(req)} className="px-3 py-1.5 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] text-xs font-bold">WhatsApp</button>
+                        </div>
+                        {req.isDemo ? (
+                          <button onClick={() => showToastMessage('এটি ডেমো অনুরোধ; রিয়েল কল করা যাবে না।')} className="px-3.5 py-1.5 rounded-xl bg-[#D71935] text-white text-xs font-semibold flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> কল করুন</button>
+                        ) : (
+                          <a href={`tel:${req.contact}`} className="px-3.5 py-1.5 rounded-xl bg-[#D71935] text-white text-xs font-semibold flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> কল করুন</a>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'register' && (
+              <div className="max-w-2xl mx-auto animate-fade-up">
+                <form onSubmit={handleDonorRegister} className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-4">
+                  <div>
+                    <h2 className="text-xl font-extrabold text-[#202124]">রক্তদাতা হিসেবে নিবন্ধন করুন</h2>
+                    <p className="text-xs text-gray-500 mt-0.5">আপনার তথ্য নিরাপদে সংরক্ষিত থাকবে এবং শুধুমাত্র প্রয়োজনের সময় ব্যবহার করা হবে।</p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <input
+                      type="text"
+                      placeholder="আপনার পূর্ণ নাম *"
+                      value={donorForm.name}
+                      onChange={(e) => { setRegistrationSuccess(false); setDonorForm({ ...donorForm, name: e.target.value }); }}
+                      className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                      required
+                    />
+                    <select
+                      value={donorForm.bloodGroup}
+                      onChange={(e) => { setRegistrationSuccess(false); setDonorForm({ ...donorForm, bloodGroup: e.target.value }); }}
+                      className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                    >
+                      {BLOOD_GROUPS.map((bg) => <option key={bg} value={bg}>{bg}</option>)}
+                    </select>
+                    <select
+                      value={donorForm.division}
+                      onChange={(e) => {
+                        const nextDiv = e.target.value;
+                        const nextDist = (BANGLADESH_LOCATIONS[nextDiv] && BANGLADESH_LOCATIONS[nextDiv][0]) || '';
+                        setRegistrationSuccess(false);
+                        setDonorForm({ ...donorForm, division: nextDiv, district: nextDist, upazila: '' });
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                    >
+                      {Object.keys(BANGLADESH_LOCATIONS).map((div) => <option key={div} value={div}>{div}</option>)}
+                    </select>
+                    <select
+                      value={donorForm.district}
+                      onChange={(e) => { setRegistrationSuccess(false); setDonorForm({ ...donorForm, district: e.target.value, upazila: '' }); }}
+                      className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                    >
+                      {(BANGLADESH_LOCATIONS[donorForm.division] || Object.values(BANGLADESH_LOCATIONS).flat()).map((dist) => (
+                        <option key={dist} value={dist}>{dist}</option>
+                      ))}
+                    </select>
+                    <select
+                      value={donorForm.upazila}
+                      onChange={(e) => { setRegistrationSuccess(false); setDonorForm({ ...donorForm, upazila: e.target.value }); }}
+                      className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                      required
+                    >
+                      <option value="">উপজেলা নির্বাচন করুন *</option>
+                      {getUpazilasByDistrict(donorForm.district).map((upa) => <option key={upa} value={upa}>{upa}</option>)}
+                    </select>
+                    <input type="tel" placeholder="মোবাইল নম্বর (01XXXXXXXXX) *" value={donorForm.phone} onChange={(e) => { setRegistrationSuccess(false); setDonorForm({ ...donorForm, phone: e.target.value }); }} className="px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" required />
+                    <div className="relative sm:col-span-2">
+                      <input
+                        type={showRegisterPass ? 'text' : 'password'}
+                        placeholder="পাসওয়ার্ড তৈরি করুন (পরবর্তীতে লগইনের জন্য) *"
+                        value={donorForm.password}
+                        onChange={(e) => { setRegistrationSuccess(false); setDonorForm({ ...donorForm, password: e.target.value }); }}
+                        className="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                        required
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowRegisterPass((v) => !v)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#D71935]"
+                        aria-label="পাসওয়ার্ড দেখুন বা লুকান"
+                      >
+                        {showRegisterPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs text-gray-500 mb-1">সর্বশেষ রক্তদানের তারিখ (ঐচ্ছিক)</label>
+                      <input type="date" value={donorForm.lastDonation} onChange={(e) => setDonorForm({ ...donorForm, lastDonation: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" />
+                    </div>
+                  </div>
+                  <label className="flex items-start gap-2 text-xs text-gray-600 cursor-pointer">
+                    <input type="checkbox" checked={donorForm.consent} onChange={(e) => setDonorForm({ ...donorForm, consent: e.target.checked })} className="mt-0.5 accent-[#D71935]" required />
+                    <span>আমি ডোনার তালিকায় আমার নাম ও যোগাযোগের তথ্য দেখানোর অনুমতি দিচ্ছি।</span>
+                  </label>
+                  <button
+                    type={registrationSuccess ? 'button' : 'submit'}
+                    onClick={registrationSuccess ? () => setActiveTab('profile') : undefined}
+                    className={`w-full py-3 rounded-2xl text-white font-bold text-sm shadow-sm ${
+                      registrationSuccess ? 'bg-green-600 hover:bg-green-700' : 'bg-[#D71935] hover:bg-[#A90F25]'
+                    }`}
+                  >
+                    {registrationSuccess ? 'নিবন্ধন সফল হয়েছে (প্রোফাইলে যান)' : 'রক্তদাতা হিসেবে নিবন্ধন সম্পন্ন করুন'}
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {activeTab === 'profile' && (
+              <div className="max-w-xl mx-auto animate-fade-up">
+                {user ? (
+                  <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm space-y-5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-14 h-14 rounded-2xl bg-[#D71935] text-white font-extrabold text-xl flex items-center justify-center">{user.bloodGroup}</div>
+                        <div>
+                          <h2 className="text-lg font-extrabold">{user.name}</h2>
+                          <p className="text-xs text-gray-500">{user.district} • {user.phone}</p>
+                        </div>
+                      </div>
+                      <button onClick={() => { setUser(null); showToastMessage('লগআউট সম্পন্ন হয়েছে।'); }} className="p-2 rounded-xl bg-gray-100 hover:bg-red-50 text-gray-600 hover:text-[#D71935]" title="লগআউট">
+                        <LogOut className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3 text-center">
+                      <div className="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
+                        <div className="text-xl font-extrabold text-[#D71935]">{user.totalDonations || 0}</div>
+                        <div className="text-xs text-gray-500">মোট রক্তদান</div>
+                      </div>
+                      <div className="p-3.5 rounded-2xl bg-gray-50 border border-gray-100">
+                        <div className="text-sm font-bold">{user.lastDonation || 'তথ্য নেই'}</div>
+                        <div className="text-xs text-gray-500">সর্বশেষ রক্তদান</div>
+                      </div>
+                    </div>
+                    <button onClick={handleMarkDonated} disabled={isResting(user.lastDonation)} className="w-full py-3 rounded-2xl bg-[#D71935] hover:bg-[#A90F25] disabled:bg-gray-300 text-white font-bold text-sm">
+                      {isResting(user.lastDonation) ? `বিশ্রামে আছেন (${getDaysUntilEligible(user.lastDonation)} দিন বাকি)` : 'আমি রক্ত দিয়েছি'}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bg-white p-8 rounded-3xl border border-gray-100 shadow-sm text-center space-y-3">
+                    <User className="w-10 h-10 text-gray-300 mx-auto" />
+                    <h3 className="font-bold text-base">আপনি এখনো লগইন করেননি</h3>
+                    <p className="text-xs text-gray-500">আপনার রক্তদানের ইতিহাস ও প্রোফাইল দেখতে লগইন অথবা রক্তদাতা হিসেবে নিবন্ধন করুন।</p>
+                    <div className="flex justify-center gap-2 pt-2">
+                      <button onClick={() => setShowAuthModal(true)} className="px-5 py-2.5 rounded-xl bg-[#D71935] text-white text-xs font-bold">লগইন করুন</button>
+                      <button onClick={() => setActiveTab('register')} className="px-5 py-2.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">রক্তদাতা হোন</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'admin' && adminSession && (
+              <div className="space-y-5 animate-fade-up">
+                <div className="bg-[#991b1b] text-white p-5 rounded-3xl shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-white/15 flex items-center justify-center"><ShieldCheck className="w-6 h-6" /></div>
+                    <div>
+                      <h2 className="text-lg font-extrabold">অ্যাডমিন কন্ট্রোল প্যানেল</h2>
+                      <p className="text-xs text-white/85">{adminSession.name} • {adminSession.role === 'super_admin' ? 'সুপার অ্যাডমিন' : 'সাব-অ্যাডমিন'} ({adminSession.username})</p>
+                    </div>
+                  </div>
+                  <button onClick={handleAdminLogout} className="px-4 py-2 rounded-xl bg-white text-[#991b1b] text-xs font-bold flex items-center gap-1.5 self-start sm:self-center">
+                    <LogOut className="w-4 h-4" /> লগ-আউট
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  {[
+                    { id: 'overview', label: 'ওভারভিউ', icon: Home, perm: 'overview' },
+                    { id: 'donors', label: 'ডোনার ম্যানেজমেন্ট', icon: Users, perm: 'donors' },
+                    { id: 'requests', label: 'রক্তের অনুরোধ', icon: AlertCircle, perm: 'requests' },
+                    { id: 'completed', label: 'সফল রক্তদান', icon: CheckCircle2, perm: 'requests' },
+                    { id: 'reports', label: 'রিপোর্টস', icon: ShieldAlert, perm: 'reports' },
+                    ...(adminSession.role === 'super_admin' ? [{ id: 'subadmins', label: 'সাব-অ্যাডমিন', icon: UserPlus, perm: 'subadmins' }] : []),
+                    { id: 'broadcast', label: 'নোটিশ ও ক্যাম্পেইন', icon: Megaphone, perm: 'broadcast' },
+                    { id: 'settings', label: 'সিস্টেম সেটিংস', icon: Settings, perm: 'settings' },
+                    { id: 'logs', label: 'অ্যাক্টিভিটি লগ', icon: Activity, perm: 'logs' },
+                  ]
+                    .filter((t) => hasPermission(t.perm))
+                    .map((t) => {
+                      const Icon = t.icon;
+                      return (
+                        <button key={t.id} onClick={() => setAdminTab(t.id)} className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap ${adminTab === t.id ? 'bg-[#991b1b] text-white shadow-sm' : 'bg-white text-gray-700 border border-gray-200 hover:bg-red-50'}`}>
+                          <Icon className="w-3.5 h-3.5" /> {t.label}
+                        </button>
+                      );
+                    })}
+                </div>
+
+                {adminTab === 'overview' && hasPermission('overview') && (
+                  <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+                    <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div className="text-xs text-gray-500">মোট ডোনার</div><div className="text-2xl font-extrabold text-[#991b1b] mt-1">{donors.length}</div></div>
+                    <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div className="text-xs text-gray-500">সক্রিয় ডোনার</div><div className="text-2xl font-extrabold text-green-600 mt-1">{donors.filter((d) => d.available && !isResting(d.lastDonation)).length}</div></div>
+                    <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div className="text-xs text-gray-500">সক্রিয় অনুরোধ</div><div className="text-2xl font-extrabold text-amber-600 mt-1">{requests.filter((r) => r.status !== 'completed' && r.status !== 'expired').length}</div></div>
+                    <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div className="text-xs text-gray-500">অপেক্ষমাণ রিপোর্ট</div><div className="text-2xl font-extrabold text-red-600 mt-1">{reports.filter((r) => r.status === 'pending').length}</div></div>
+                    <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"><div className="text-xs text-gray-500">সক্রিয় সাব-অ্যাডমিন</div><div className="text-2xl font-extrabold text-blue-600 mt-1">{adminAccounts.filter((a) => a.role === 'sub_admin' && a.active).length}</div></div>
+                  </div>
+                )}
+
+                {adminTab === 'donors' && hasPermission('donors') && (
+                  <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                    <div className="flex flex-wrap gap-2">
+                      <input type="text" placeholder="নাম, জেলা বা এলাকা লিখুন (বাংলা বা ইংরেজি)..." value={adminDonorFilter.q} onChange={(e) => setAdminDonorFilter({ ...adminDonorFilter, q: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs flex-1 min-w-[180px]" />
+                      <select value={adminDonorFilter.bloodGroup} onChange={(e) => setAdminDonorFilter({ ...adminDonorFilter, bloodGroup: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+                        <option value="">সকল গ্রুপ</option>
+                        {BLOOD_GROUPS.map((bg) => <option key={bg} value={bg}>{bg}</option>)}
+                      </select>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-xs text-left">
+                        <thead className="bg-gray-50 text-gray-600">
+                          <tr><th className="p-2.5">নাম ও এলাকা</th><th className="p-2.5">গ্রুপ</th><th className="p-2.5">স্ট্যাটাস</th><th className="p-2.5 text-right">অ্যাকশন</th></tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                          {donors
+                            .filter((d) => (!adminDonorFilter.bloodGroup || d.bloodGroup === adminDonorFilter.bloodGroup) && matchesSearchQuery(adminDonorFilter.q, d))
+                            .map((d) => (
+                              <tr key={d.id}>
+                                <td className="p-2.5">
+                                  <div className="font-bold flex items-center gap-1.5">{d.name}{d.verified && <span className="px-1.5 py-0.5 rounded bg-green-100 text-green-700 text-[10px]">ভেরিফায়েড</span>}</div>
+                                  <div className="text-gray-500">{d.upazila}, {d.district}</div>
+                                </td>
+                                <td className="p-2.5 font-bold text-[#991b1b]">{d.bloodGroup}</td>
+                                <td className="p-2.5">
+                                  {d.suspended ? <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-bold">স্থগিত</span> : isResting(d.lastDonation) ? <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">বিশ্রামে ({getDaysUntilEligible(d.lastDonation)} দিন)</span> : <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-bold">সক্রিয়</span>}
+                                </td>
+                                <td className="p-2.5">
+                                  <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                                    <button onClick={() => { const nextDonors = donors.map((x) => (x.id === d.id ? { ...x, verified: !x.verified } : x)); setDonors(nextDonors); saveStored(STORAGE_KEYS.DONORS, nextDonors); pushCloudState({ donors: nextDonors }); addLog(`${d.name}-এর ভেরিফিকেশন পরিবর্তন করা হয়েছে।`); }} className="px-2 py-1 rounded bg-green-50 text-green-700 font-bold">ভেরিফাই</button>
+                                    <button onClick={() => { const nextDonors = donors.map((x) => (x.id === d.id ? { ...x, suspended: !x.suspended, available: x.suspended } : x)); setDonors(nextDonors); saveStored(STORAGE_KEYS.DONORS, nextDonors); pushCloudState({ donors: nextDonors }); addLog(`${d.name}-কে ${d.suspended ? 'চালু' : 'স্থগিত'} করা হয়েছে।`); }} className="px-2 py-1 rounded bg-amber-50 text-amber-800 font-bold">{d.suspended ? 'চালু' : 'স্থগিত'}</button>
+                                    <button onClick={() => { const nextDonors = donors.map((x) => (x.id === d.id ? { ...x, lastDonation: '' } : x)); setDonors(nextDonors); saveStored(STORAGE_KEYS.DONORS, nextDonors); pushCloudState({ donors: nextDonors }); addLog(`${d.name}-এর ৯০ দিনের বিশ্রাম রিসেট করা হয়েছে।`); }} className="px-2 py-1 rounded bg-blue-50 text-blue-700 font-bold">রিসেট</button>
+                                    <button onClick={() => setConfirmDialog({ message: `আপনি কি নিশ্চিতভাবে "${d.name}" অ্যাকাউন্টটি স্থায়ীভাবে মুছে ফেলতে চান?`, onConfirm: () => { const nextDonors = donors.filter((x) => x.id !== d.id); setDonors(nextDonors); saveStored(STORAGE_KEYS.DONORS, nextDonors); pushCloudState({ donors: nextDonors }); addLog(`ডোনার অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলা হয়েছে: ${d.name}`); showToastMessage('ডোনার অ্যাকাউন্ট স্থায়ীভাবে মুছে ফেলা হয়েছে।'); } })} className="px-2 py-1 rounded bg-red-50 text-[#991b1b] font-bold">ডিলিট</button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'requests' && hasPermission('requests') && (
+                  <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                    <div className="flex gap-2 flex-wrap">
+                      {[{ id: 'all', label: 'সকল' }, { id: 'active', label: 'সক্রিয়' }, { id: 'completed', label: 'সম্পন্ন' }, { id: 'expired', label: 'মেয়াদোত্তীর্ণ' }].map((f) => (
+                        <button key={f.id} onClick={() => setAdminReqFilter(f.id)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${adminReqFilter === f.id ? 'bg-[#991b1b] text-white' : 'bg-gray-100 text-gray-700'}`}>{f.label}</button>
+                      ))}
+                    </div>
+                    <div className="space-y-2.5">
+                      {requests.filter((r) => (adminReqFilter === 'all' ? true : adminReqFilter === 'active' ? !r.status || r.status === 'active' : r.status === adminReqFilter)).map((r) => (
+                        <div key={r.id} className="p-3.5 rounded-xl border border-gray-100 bg-gray-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div><div className="font-bold">{r.bloodGroup} • {r.hospital} ({r.district})</div><div className="text-gray-500">স্ট্যাটাস: {r.status === 'completed' ? 'সম্পন্ন' : r.status === 'expired' ? 'মেয়াদোত্তীর্ণ' : 'সক্রিয়'}</div></div>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                const completedAt = new Date().toLocaleString('bn-BD');
+                                const record = {
+                                  id: `cmp-${r.id}-${Date.now()}`,
+                                  requestId: r.id,
+                                  bloodGroup: r.bloodGroup,
+                                  category: r.category,
+                                  hospital: r.hospital,
+                                  district: r.district,
+                                  upazila: r.upazila || '',
+                                  bags: r.bags || 1,
+                                  contact: r.contact || '',
+                                  requestedDate: r.date || 'আজ',
+                                  completedAt,
+                                  verifiedBy: adminSession.username,
+                                };
+                                const nextRequests = requests.filter((x) => x.id !== r.id);
+                                const nextRecords = [record, ...completedRecords];
+                                syncCompletedDonationsEverywhere(nextRecords, nextRequests);
+                                addLog(`অনুরোধ সম্পন্ন হয়ে তালিকা থেকে সরে সফল রক্তদানে যুক্ত হয়েছে: ${r.hospital} (${r.bloodGroup})`);
+                                showToastMessage('অনুরোধটি সফল রক্তদানে সরিয়ে নেওয়া হয়েছে!');
+                              }}
+                              className="px-2.5 py-1 rounded bg-green-600 text-white font-bold"
+                            >
+                              সম্পন্ন
+                            </button>
+                            <button onClick={() => { const nextRequests = requests.map((x) => (x.id === r.id ? { ...x, status: 'expired' } : x)); setRequests(nextRequests); pushCloudState({ requests: nextRequests }); addLog(`রক্তের অনুরোধ মেয়াদোত্তীর্ণ করা হয়েছে: ${r.hospital}`); }} className="px-2.5 py-1 rounded bg-amber-600 text-white font-bold">মেয়াদ শেষ</button>
+                            <button onClick={() => { const nextRequests = requests.filter((x) => x.id !== r.id); setRequests(nextRequests); pushCloudState({ requests: nextRequests }); addLog(`রক্তের অনুরোধ স্থায়ীভাবে মুছে ফেলা হয়েছে: ${r.hospital}`); showToastMessage('অনুরোধ স্থায়ীভাবে মুছে ফেলা হয়েছে।'); }} className="px-2.5 py-1 rounded bg-[#991b1b] text-white font-bold">ডিলিট</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'completed' && hasPermission('requests') && (
+                  <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-bold text-sm">সফল রক্তদান আর্কাইভ ও ইনকোয়ারি</h3>
+                        <p className="text-xs text-gray-500">মোট সফল রক্তদান (এন্ট্রি): {totalCompletedDonations}টি • সিঙ্ক: {cloudStatus === 'synced' ? 'লাইভ ক্লাউড' : 'লোকাল / ট্যাব অটো-সিঙ্ক'}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                        <input
+                          type="text"
+                          placeholder="হাসপাতাল, গ্রুপ, জেলা বা নম্বর দিয়ে খুঁজুন..."
+                          value={inquiryQuery}
+                          onChange={(e) => setInquiryQuery(e.target.value)}
+                          className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs flex-1 sm:w-64"
+                        />
+                        {(completedRecords.length > 0 || totalCompletedDonations > 0) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setConfirmDialog({
+                                message: 'সকল সফল রক্তদানের রেকর্ড মুছে মোট সংখ্যা ০ করতে চান?',
+                                onConfirm: () => {
+                                  syncCompletedDonationsEverywhere([]);
+                                  addLog('সকল সফল রক্তদানের রেকর্ড মুছে মোট সংখ্যা ০ করা হয়েছে।');
+                                  showToastMessage('সকল সফল রক্তদানের রেকর্ড মুছে ফেলা হয়েছে।');
+                                },
+                              })
+                            }
+                            className="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-[#991b1b] text-xs font-bold"
+                          >
+                            সব রিসেট (০)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <div className="space-y-2.5">
+                      {completedRecords
+                        .filter((rec) => {
+                          const q = inquiryQuery.trim().toLowerCase();
+                          if (!q) return true;
+                          return [rec.hospital, rec.bloodGroup, rec.district, rec.upazila, rec.contact, rec.completedAt]
+                            .filter(Boolean)
+                            .some((v) => String(v).toLowerCase().includes(q));
+                        })
+                        .map((rec) => (
+                          <div key={rec.id} className="p-3.5 rounded-xl border border-green-100 bg-green-50/40 text-xs space-y-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-[#202124]">{rec.bloodGroup} • {rec.hospital}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="px-2 py-0.5 rounded-full bg-green-100 text-green-800 font-bold">{rec.bags} ব্যাগ সম্পন্ন</span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmDialog({
+                                      message: `"${rec.hospital}"-এর সফল রক্তদান রেকর্ডটি ডিলিট করবেন?`,
+                                      onConfirm: () => {
+                                        const nextRecords = completedRecords.filter((x) => x.id !== rec.id);
+                                        syncCompletedDonationsEverywhere(nextRecords);
+                                        addLog(`সফল রক্তদান রেকর্ড ডিলিট করা হয়েছে: ${rec.hospital} (${rec.bloodGroup})`);
+                                        showToastMessage('রেকর্ড ডিলিট হয়ে মোট সংখ্যা আপডেট হয়েছে।');
+                                      },
+                                    })
+                                  }
+                                  className="px-2 py-0.5 rounded bg-red-50 hover:bg-red-100 text-[#991b1b] font-bold"
+                                >
+                                  ডিলিট
+                                </button>
+                              </div>
+                            </div>
+                            <div className="text-gray-600 flex flex-wrap gap-x-4 gap-y-1">
+                              <span>এলাকা: {rec.upazila ? `${rec.upazila}, ` : ''}{rec.district}</span>
+                              <span>যোগাযোগ: {rec.contact || 'নেই'}</span>
+                              <span>মূল অনুরোধ: {rec.requestedDate}</span>
+                              <span>সম্পন্ন: {rec.completedAt}</span>
+                              <span>ভেরিফায়েড: {rec.verifiedBy}</span>
+                            </div>
+                          </div>
+                        ))}
+                      {completedRecords.length === 0 && (
+                        <div className="text-center py-8 text-xs text-gray-500">
+                          এখনো কোনো অনুরোধ সম্পন্ন হয়নি। অনুরোধ ট্যাবে <strong>সম্পন্ন</strong> চাপলে বিস্তারিত রেকর্ড এখানে জমা হবে।
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'reports' && hasPermission('reports') && (
+                  <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                    {reports.map((rep) => (
+                      <div key={rep.id} className="p-3.5 rounded-xl border border-gray-100 bg-gray-50 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div><div className="font-bold">{rep.targetName} — <span className="text-[#991b1b]">{rep.reason}</span></div><div className="text-gray-500">তারিখ: {rep.date} • অবস্থা: {rep.status === 'resolved' ? 'সমাধানকৃত' : 'অপেক্ষমাণ'}</div></div>
+                        <div className="flex items-center gap-1.5">
+                          <button onClick={() => { setReports((prev) => { const next = prev.map((x) => (x.id === rep.id ? { ...x, status: 'resolved' } : x)); saveStored(STORAGE_KEYS.REPORTS, next); return next; }); addLog(`রিপোর্ট সমাধান করা হয়েছে: ${rep.targetName}`); }} className="px-2.5 py-1 rounded bg-green-600 text-white font-bold">সমাধান</button>
+                          <button onClick={() => { setReports((prev) => { const next = prev.filter((x) => x.id !== rep.id); saveStored(STORAGE_KEYS.REPORTS, next); return next; }); addLog(`রিপোর্ট বাতিল করা হয়েছে: ${rep.targetName}`); }} className="px-2.5 py-1 rounded bg-gray-200 text-gray-700 font-bold">বাতিল</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {adminTab === 'subadmins' && adminSession.role === 'super_admin' && (
+                  <div className="space-y-4">
+                    <form onSubmit={handleSaveSubAdmin} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                      <h3 className="font-bold text-sm">{subAdminForm.id ? 'সাব-অ্যাডমিন সম্পাদনা করুন' : 'নতুন সাব-অ্যাডমিন তৈরি করুন'}</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                        <input type="text" placeholder="নাম" value={subAdminForm.name} onChange={(e) => setSubAdminForm({ ...subAdminForm, name: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                        <input type="text" placeholder="ইউজারনেম" value={subAdminForm.username} onChange={(e) => setSubAdminForm({ ...subAdminForm, username: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                        <input type="text" placeholder={subAdminForm.id ? 'নতুন পাসওয়ার্ড (ঐচ্ছিক)' : 'পাসওয়ার্ড'} value={subAdminForm.password} onChange={(e) => setSubAdminForm({ ...subAdminForm, password: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                        <input type="text" placeholder="জেলা/এলাকা" value={subAdminForm.district} onChange={(e) => setSubAdminForm({ ...subAdminForm, district: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {ADMIN_PERMISSION_LIST.map((p) => (
+                          <label key={p.key} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-50 border border-gray-200 text-xs cursor-pointer">
+                            <input type="checkbox" checked={subAdminForm.permissions.includes(p.key)} onChange={(e) => { const next = e.target.checked ? [...subAdminForm.permissions, p.key] : subAdminForm.permissions.filter((k) => k !== p.key); setSubAdminForm({ ...subAdminForm, permissions: next }); }} className="accent-[#991b1b]" />
+                            {p.label}
+                          </label>
+                        ))}
+                      </div>
+                      <button type="submit" className="px-4 py-2 rounded-xl bg-[#991b1b] text-white text-xs font-bold">{subAdminForm.id ? 'আপডেট করুন' : 'তৈরি করুন'}</button>
+                    </form>
+                    <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-2.5">
+                      {adminAccounts.filter((a) => a.role === 'sub_admin').map((sub) => (
+                        <div key={sub.id} className="p-3.5 rounded-xl bg-gray-50 border border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div><div className="font-bold">{sub.name} ({sub.username})</div><div className="text-gray-500">এলাকা: {sub.district} • অবস্থা: {sub.active ? 'চালু' : 'বন্ধ'}</div></div>
+                          <div className="flex items-center gap-1.5">
+                            <button onClick={() => setSubAdminForm({ id: sub.id, name: sub.name, username: sub.username, password: '', district: sub.district, permissions: sub.permissions })} className="px-2.5 py-1 rounded bg-blue-50 text-blue-700 font-bold">এডিট</button>
+                            <button onClick={() => { updateAdminAccounts((prev) => prev.map((a) => (a.id === sub.id ? { ...a, active: !a.active } : a))); addLog(`সাব-অ্যাডমিন ${sub.username}-কে ${sub.active ? 'বন্ধ' : 'চালু'} করা হয়েছে।`); }} className="px-2.5 py-1 rounded bg-amber-50 text-amber-800 font-bold">{sub.active ? 'বন্ধ করুন' : 'চালু করুন'}</button>
+                            <button onClick={() => setConfirmDialog({ message: `সাব-অ্যাডমিন "${sub.name}" অ্যাকাউন্টটি মুছে ফেলবেন?`, onConfirm: () => { updateAdminAccounts((prev) => prev.filter((a) => a.id !== sub.id)); addLog(`সাব-অ্যাডমিন মুছে ফেলা হয়েছে: ${sub.name}`); } })} className="px-2.5 py-1 rounded bg-red-50 text-[#991b1b] font-bold">ডিলিট</button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'broadcast' && hasPermission('broadcast') && (
+                  <div className="space-y-4">
+                    <form onSubmit={handlePublishBroadcast} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                      <h3 className="font-bold text-sm">নতুন নোটিশ / রক্তদান ক্যাম্পেইন প্রকাশ</h3>
+                      <input type="text" placeholder="নোটিশের শিরোনাম" value={broadcastForm.title} onChange={(e) => setBroadcastForm({ ...broadcastForm, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                      <textarea rows={3} placeholder="বিস্তারিত বার্তা..." value={broadcastForm.message} onChange={(e) => setBroadcastForm({ ...broadcastForm, message: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select value={broadcastForm.division} onChange={(e) => setBroadcastForm({ ...broadcastForm, division: e.target.value, district: '', upazila: '' })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+                            <option value="">সকল ব্যবহারকারী (সকল বিভাগ)</option>
+                            {Object.keys(BANGLADESH_LOCATIONS).map((div) => <option key={div} value={div}>{div} বিভাগ</option>)}
+                          </select>
+                          <select value={broadcastForm.district} onChange={(e) => setBroadcastForm({ ...broadcastForm, district: e.target.value, upazila: '' })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs">
+                            <option value="">সকল জেলা</option>
+                            {(broadcastForm.division ? BANGLADESH_LOCATIONS[broadcastForm.division] : Object.values(BANGLADESH_LOCATIONS).flat()).map((dist) => <option key={dist} value={dist}>{dist} জেলা</option>)}
+                          </select>
+                          <select value={broadcastForm.upazila} onChange={(e) => setBroadcastForm({ ...broadcastForm, upazila: e.target.value })} disabled={!broadcastForm.district} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs disabled:opacity-60">
+                            <option value="">{broadcastForm.district ? 'সকল উপজেলা' : 'আগে জেলা সিলেক্ট করুন'}</option>
+                            {getUpazilasByDistrict(broadcastForm.district).map((upa) => <option key={upa} value={upa}>{upa}</option>)}
+                          </select>
+                        </div>
+                        <button type="submit" className="px-4 py-2 rounded-xl bg-[#991b1b] text-white text-xs font-bold">প্রকাশ করুন</button>
+                      </div>
+                    </form>
+                    <div className="space-y-2">
+                      {broadcasts.map((b) => (
+                        <div key={b.id} className="bg-white p-3.5 rounded-xl border border-gray-100 flex items-center justify-between text-xs">
+                          <div><div className="font-bold">{b.title}</div><div className="text-gray-500">{b.message} ({b.target})</div></div>
+                          <button onClick={() => { setBroadcasts((prev) => { const next = prev.filter((x) => x.id !== b.id); saveStored(STORAGE_KEYS.BROADCASTS, next); return next; }); }} className="px-2.5 py-1 rounded bg-red-50 text-[#991b1b] font-bold">ডিলিট</button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {adminTab === 'settings' && hasPermission('settings') && (
+                  <div className="space-y-4">
+                    <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                      <h3 className="font-bold text-sm">সাধারণ সিস্টেম সেটিংস</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div><label className="block text-gray-500 mb-1">ডিফল্ট বিশ্রামের সময় (দিন)</label><input type="number" value={adminSettings.restDays} onChange={(e) => { const next = { ...adminSettings, restDays: Number(e.target.value) || 90 }; setAdminSettings(next); saveStored(STORAGE_KEYS.ADMIN_SETTINGS, next); }} className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200" /></div>
+                        <div><label className="block text-gray-500 mb-1">অনুরোধ স্বয়ংক্রিয় মেয়াদ (দিন)</label><input type="number" value={adminSettings.requestExpiryDays} onChange={(e) => { const next = { ...adminSettings, requestExpiryDays: Number(e.target.value) || 3 }; setAdminSettings(next); saveStored(STORAGE_KEYS.ADMIN_SETTINGS, next); }} className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200" /></div>
+                      </div>
+                    </div>
+                    {adminSession.role === 'super_admin' && (
+                      <form onSubmit={handleUpdateSuperCredentials} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                        <h3 className="font-bold text-sm text-[#991b1b]">সুপার অ্যাডমিন ইউজারনেম ও পাসওয়ার্ড পরিবর্তন</h3>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <input type="password" placeholder="বর্তমান পাসওয়ার্ড" value={superCredForm.currentPassword} onChange={(e) => setSuperCredForm({ ...superCredForm, currentPassword: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" required />
+                          <input type="text" placeholder="নতুন ইউজারনেম (ঐচ্ছিক)" value={superCredForm.newUsername} onChange={(e) => setSuperCredForm({ ...superCredForm, newUsername: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                          <input type="password" placeholder="নতুন পাসওয়ার্ড (ঐচ্ছিক)" value={superCredForm.newPassword} onChange={(e) => setSuperCredForm({ ...superCredForm, newPassword: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                          <input type="password" placeholder="নতুন পাসওয়ার্ড নিশ্চিত করুন" value={superCredForm.confirmPassword} onChange={(e) => setSuperCredForm({ ...superCredForm, confirmPassword: e.target.value })} className="px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                        </div>
+                        <button type="submit" className="px-4 py-2 rounded-xl bg-[#991b1b] text-white text-xs font-bold">আপডেট সংরক্ষণ করুন</button>
+                      </form>
+                    )}
+                  </div>
+                )}
+
+                {adminTab === 'logs' && hasPermission('logs') && (
+                  <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                    <input type="text" placeholder="লগ খুঁজুন..." value={logSearch} onChange={(e) => setLogSearch(e.target.value)} className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-xs" />
+                    <div className="space-y-2 max-h-80 overflow-y-auto">
+                      {activityLogs.filter((l) => !logSearch || l.action.toLowerCase().includes(logSearch.toLowerCase()) || l.username.toLowerCase().includes(logSearch.toLowerCase())).map((l) => (
+                        <div key={l.id} className="p-2.5 rounded-xl bg-gray-50 text-xs"><div className="font-semibold">{l.action}</div><div className="text-[11px] text-gray-500 mt-0.5">{l.actorName} ({l.actorRole} • {l.username}) • {l.timestamp}</div></div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </main>
+
+          <footer className="bg-white border-t border-gray-200 mt-auto">
+            <div className="max-w-5xl mx-auto px-4 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5">
+              <div className="space-y-3">
+                <DropLifeLogo size="sm" />
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <a
+                    href="mailto:support.droplife@gmail.com"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-50 hover:bg-red-50 text-gray-700 hover:text-[#D71935] text-xs font-semibold border border-gray-200 transition"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> support.droplife@gmail.com
+                  </a>
+                  <a
+                    href="https://chat.whatsapp.com/DO0Rk5fHg6KBglNHLeIoeP?s=cl&p=a&iam=2"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#128C7E] text-xs font-bold transition"
+                  >
+                    WhatsApp Group
+                  </a>
+                </div>
+              </div>
+
+              <div className="text-left sm:text-right flex flex-col items-start sm:items-end gap-1">
+                <p className="text-sm font-semibold text-[#202124]">© 2026 DropLife. সর্বস্বত্ব সংরক্ষিত।</p>
+                <p className="text-xs text-gray-500">Every Drop Saves a Life • বাংলাদেশের মানুষের জন্য নিরাপদ রক্তদান প্ল্যাটফর্ম</p>
+                <button
+                  onClick={() => (adminSession ? setActiveTab('admin') : setShowAdminLogin(true))}
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[#991b1b] hover:underline"
+                >
+                  <Lock className="w-3 h-3" /> {adminSession ? 'অ্যাডমিন প্যানেল' : 'অ্যাডমিন লগইন'}
+                </button>
+              </div>
+            </div>
+          </footer>
+
+          {showAdminLogin && (
+            <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+              <form onSubmit={handleAdminLogin} className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 font-bold text-[#991b1b]"><ShieldCheck className="w-5 h-5" /> অ্যাডমিন / সাব-অ্যাডমিন লগইন</div>
+                  <button type="button" onClick={() => setShowAdminLogin(false)} className="p-1.5 rounded-full hover:bg-gray-100"><X className="w-5 h-5 text-gray-500" /></button>
+                </div>
+                <div className="space-y-2.5">
+                  <input type="text" placeholder="ইউজারনেম (যেমন: Admin)" value={adminLoginForm.username} onChange={(e) => setAdminLoginForm({ ...adminLoginForm, username: e.target.value })} className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm" required />
+                  <div className="relative">
+                    <input type={showAdminPass ? 'text' : 'password'} placeholder="পাসওয়ার্ড" value={adminLoginForm.password} onChange={(e) => setAdminLoginForm({ ...adminLoginForm, password: e.target.value })} className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-gray-50 border border-gray-200 text-sm" required />
+                    <button type="button" onClick={() => setShowAdminPass((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">{showAdminPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
+                  </div>
+                </div>
+                <button type="submit" className="w-full py-2.5 rounded-xl bg-[#991b1b] hover:bg-[#7f1d1d] text-white font-bold text-sm">প্রবেশ করুন</button>
+              </form>
+            </div>
+          )}
+
+          {showAuthModal && (
+            <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-xl space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-base">DropLife লগইন</h3>
+                  <button onClick={() => setShowAuthModal(false)} className="p-1.5 rounded-full hover:bg-gray-100"><X className="w-5 h-5 text-gray-500" /></button>
+                </div>
+                <form onSubmit={handleDonorLogin} className="space-y-2.5">
+                  <input
+                    type="tel"
+                    placeholder="নিবন্ধিত মোবাইল নম্বর (01XXXXXXXXX)"
+                    value={userLoginForm.phone}
+                    onChange={(e) => setUserLoginForm({ ...userLoginForm, phone: e.target.value })}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                    required
+                  />
+                  <div className="relative">
+                    <input
+                      type={showUserLoginPass ? 'text' : 'password'}
+                      placeholder="পাসওয়ার্ড"
+                      value={userLoginForm.password}
+                      onChange={(e) => setUserLoginForm({ ...userLoginForm, password: e.target.value })}
+                      className="w-full px-3.5 py-2.5 pr-11 rounded-xl bg-gray-50 border border-gray-200 text-sm"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowUserLoginPass((v) => !v)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-[#D71935]"
+                      aria-label="পাসওয়ার্ড দেখুন বা লুকান"
+                    >
+                      {showUserLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <button type="submit" className="w-full py-2.5 rounded-xl bg-[#D71935] hover:bg-[#A90F25] text-white font-bold text-sm">
+                    লগইন করুন
+                  </button>
+                </form>
+                <div className="pt-2 border-t border-gray-100 space-y-2">
+                  <button
+                    onClick={() => { setShowAuthModal(false); setRegistrationSuccess(false); setActiveTab('register'); }}
+                    className="w-full py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold text-sm"
+                  >
+                    নতুন রক্তদাতা নিবন্ধন
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {confirmDialog && (
+            <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+              <div className="bg-white w-full max-w-xs rounded-2xl p-5 shadow-xl space-y-4">
+                <p className="text-sm font-semibold">{confirmDialog.message}</p>
+                <div className="flex justify-end gap-2">
+                  <button onClick={() => setConfirmDialog(null)} className="px-3.5 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-bold">বাতিল</button>
+                  <button onClick={() => { confirmDialog.onConfirm(); setConfirmDialog(null); }} className="px-3.5 py-1.5 rounded-xl bg-[#991b1b] text-white text-xs font-bold">নিশ্চিত</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {toast && (
+            <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-[#202124] text-white text-xs sm:text-sm font-semibold px-5 py-3 rounded-2xl shadow-xl border border-white/10 max-w-[90vw] text-center animate-fade-up">
+              {toast}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const rootEl = document.getElementById('root');
+    const mountApp = () => {
+      if (window.ReactDOM && typeof window.ReactDOM.createRoot === 'function') {
+        const root = window.ReactDOM.createRoot(rootEl);
+        root.render(<App />);
+        return true;
+      }
+      return false;
+    };
+
+    if (!mountApp()) {
+      let attempts = 0;
+      const timer = setInterval(() => {
+        attempts += 1;
+        if (mountApp() || attempts >= 40) {
+          clearInterval(timer);
+          if (!window.ReactDOM && rootEl) {
+            rootEl.innerHTML = '<div style="padding:24px;font-family:sans-serif;text-align:center;color:#991b1b;">ReactDOM লোড হতে পারেনি। অনুগ্রহ করে ইন্টারনেট সংযোগ যাচাই করে পেজ রিফ্রেশ করুন।</div>';
+          }
+        }
+      }, 150);
+    }
+  </script>
+</body>
+</html>
